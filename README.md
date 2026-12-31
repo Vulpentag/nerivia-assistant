@@ -7,10 +7,15 @@ que se vuelve más útil con un **núcleo probabilístico** de algoritmos clási
 
 Diseño completo, diagramas, hoja de ruta y decisiones: [docs/DISENO.md](docs/DISENO.md).
 
+Otros documentos: [Filosofía](docs/FILOSOFIA.md), [Matemáticas](docs/MATEMATICAS.md),
+[Guía para IA](docs/PARA-IA.md), [Voz del dueño](docs/VOZ-DUENO.md),
+[Análisis del PC](docs/ANALISIS-PC.md) y [OSS](docs/OSS.md).
+
 Estado: **fase 0 completada** (análisis del equipo, herramientas instaladas,
-núcleo de intenciones + generador de respuestas en Blood y renombrado a Nara).
-Todavía no escucha por el micrófono. El proyecto será open source en GitHub
-más adelante; por ahora es local.
+núcleo de intenciones + generador de respuestas en Blood, renombrado a Nara,
+documentos nuevos y prototipo Python de charla/crisis). Todavía no escucha por
+el micrófono ni hay daemon de voz. El proyecto será open source en GitHub más
+adelante; por ahora es local (git ya inicializado).
 
 ## Qué funciona ya
 
@@ -35,6 +40,36 @@ blood test   # 13 tests: normalización, plantillas, comodines, NLG y CLI
 El CLI `nara parse` usa una configuración de ejemplo (apps y plantillas); la
 carga desde `~/.config/nara/config.toml` y la voz llegan en las siguientes
 fases.
+
+## Prototipo Python y experimentos
+
+`prototipo/nara_mono.py` es un boceto en Python (no es el núcleo Blood) de
+charla reflexiva estilo ELIZA, muestreo de Thompson y red de seguridad de
+crisis. Sus pruebas se ejecutan con:
+
+```sh
+python3 prototipo/test_nara.py
+```
+
+El **modo gestual** (dos aplausos para bajar la música y, si hace falta, un
+gesto de palma abierta o «T» confirmado con cámara) está documentado en
+[DISENO.md §6.5](docs/DISENO.md) como **experimento opcional, apagado por
+defecto y sin guardar imágenes**. El prototipo vive en una rama aparte y
+todavía no está integrado.
+
+Para calibrar el wake con **voz real** hay un grabador local
+(`tools/record_voice.py`) que pide 20 llamadas y 20 frases parecidas, primero
+en silencio y luego con música, y guarda los WAV en
+`~/.local/share/nara/voice-recordings/` (fuera del repo):
+
+```sh
+python3 tools/record_voice.py --list
+python3 tools/record_voice.py --conditions silencio
+python3 tools/record_voice.py --conditions musica --music-file ~/Música/tema.wav
+```
+
+Sin `--music-file`, la música se pone a mano cuando el script lo pida. Los
+audios son locales y se borran con `rm -rf ~/.local/share/nara/voice-recordings`.
 
 ## Cómo aprende (y qué hace cuando no sabe)
 
@@ -98,9 +133,16 @@ Decisiones tomadas tras medir este equipo (ver [docs/ANALISIS-PC.md](docs/ANALIS
 main.blood              CLI de demostración (parse / say)
 src/intents.blood       plantillas de frase, inspiradas en HassIL
 src/nlg.blood           gramática de respuestas, inspirada en Tracery
+prototipo/nara_mono.py  boceto Python: ELIZA, crisis y Thompson (no es el núcleo)
+prototipo/test_nara.py  pruebas del prototipo Python
+tools/record_voice.py   grabador local de voz real (silencio y música)
 tools/requirements.txt  dependencias Python fijadas (vosk, faster-whisper, piper-tts)
 scripts/setup-tools.sh  instalación sin sudo de Blood, uv, Python y modelos
 docs/DISENO.md          diseño completo: arquitectura, núcleo probabilístico, fases
+docs/FILOSOFIA.md       principios: mono con editor, ELIZA, privacidad, «no sé»
+docs/MATEMATICAS.md     algoritmos y límites (Bayes, Thompson, coseno, entropía)
+docs/PARA-IA.md         guía breve para continuar el proyecto
+docs/VOZ-DUENO.md       propuesta de filtro por voz del dueño
 docs/ANALISIS-PC.md     análisis del equipo y resultados medidos
 docs/OSS.md             proyectos open source evaluados y qué adaptar
 THIRD_PARTY_NOTICES.md  atribuciones y licencias
@@ -126,6 +168,9 @@ La reproducción usa `pw-play`. No hace falta `ffmpeg`: Piper escribe WAV y
 
 ## Próximas fases
 
+0. **Experimentos en ramas aparte**: grabar voz real (20 llamadas + 20 frases
+   parecidas, en silencio y con música) para calibrar el wake; prototipar dos
+   aplausos y comparar palma abierta vs «T» sin guardar imágenes.
 1. **Núcleo probabilístico** (`text`, `features`, `classifier`, `router`):
    features hasheadas, Naive Bayes online + plantillas, softmax y router de
    especialistas, con tests.
