@@ -3,9 +3,9 @@
 | Campo | Valor |
 |---|---|
 | Documento | Diseño técnico y de producto (fuente de verdad de la conversación) |
-| Versión | 0.2 — 30 de diciembre de 2026 |
-| Estado | Fase 0 completada; fases 1–5 propuestas |
-| Código | `~/nara` (local, sin publicar todavía) |
+| Versión | 0.3 — 31 de diciembre de 2026 |
+| Estado | Fase 0 completada; prototipo Python y experimentos de voz/gestos en curso; fases 1–5 propuestas |
+| Código | `~/nara` (git local, sin publicar todavía) |
 | Nombre | **Nara** (decidido, ver §4) |
 | Publicación | GitHub y código abierto más adelante (decisión del usuario) |
 
@@ -17,6 +17,14 @@
 > manda el código/medición y hay que actualizar este documento. Los estilos de
 > documentación, tablas de estado y diagramas están inspirados en el documento
 > del proyecto Redmi 9A del usuario, que es un proyecto independiente (§Apéndice C).
+
+**Documentos relacionados:** [FILOSOFIA.md](FILOSOFIA.md) (principios),
+[MATEMATICAS.md](MATEMATICAS.md) (algoritmos y límites),
+[PARA-IA.md](PARA-IA.md) (guía de entrada), [VOZ-DUENO.md](VOZ-DUENO.md)
+(voz del dueño), [ANALISIS-PC.md](ANALISIS-PC.md), [OSS.md](OSS.md),
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) y
+[prototipo/nara_mono.py](../prototipo/nara_mono.py) (boceto Python de ELIZA,
+crisis y Thompson; no es el núcleo Blood).
 
 ---
 
@@ -41,6 +49,8 @@ Protocolo de trabajo para personas y para IAs:
    (§7.9).
 8. Si Nara no sabe algo, lo dice explícitamente y pide que se lo enseñen; lo
    aprendido se guarda para próximas veces (§7.12).
+9. La cámara está apagada por defecto y no se guardan imágenes: el modo
+   gestual es un experimento opcional (§6.5).
 
 Leyenda de estado: **Hecho** = existe y pasa tests · **Medido** = probado en
 este equipo · **Propuesto** = diseñado, aún sin código · **Abierto** = requiere
@@ -68,6 +78,10 @@ Objetivo de experiencia:
 - **Decir «no sé» y aprender de ello**: cuando no conoce una app, una orden o
   un dato, lo admite y pide que se lo enseñen; lo enseñado se guarda y se usa
   después (§7.12).
+- **Modo música y modo gestual (experimento opcional, apagado por defecto)**:
+  dos aplausos para bajar la música y escuchar una orden; solo si hace falta,
+  la cámara confirma un gesto (palma abierta o «T»). Sin guardar imágenes
+  (§6.5).
 - Parecerse a una IA sin serlo: efecto ELIZA, recuperación de memoria por
   similitud, router de especialistas, probabilidades y decodificación por
   puntuación. Sin GPU, sin LLM, sin entrenamiento pesado.
@@ -109,6 +123,8 @@ recordar y adaptar, no para alucinar.
 - No depende de `ffmpeg`, `arecord`, `cmake`, `notify-send` ni `sudo` para
   funcionar.
 - No incluye el proyecto Redmi 9A (es independiente).
+- No usa la cámara por defecto ni graba imágenes o vídeo: el modo gestual es
+  un experimento opcional y apagado por defecto (§6.5).
 
 ### 2.3 Principios de diseño
 
@@ -128,7 +144,7 @@ recordar y adaptar, no para alucinar.
 
 ---
 
-## 3. Estado actual (30 de diciembre de 2026)
+## 3. Estado actual (31 de diciembre de 2026)
 
 ### 3.1 Hecho y verificado
 
@@ -143,10 +159,13 @@ recordar y adaptar, no para alucinar.
 | Runtime Python | Python 3.12.16 en `~/.local/share/nara/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nara/models/` | Hecho |
 | Instalación | `scripts/setup-tools.sh` sin `sudo`; probado en modo idempotente | Hecho |
-| Documentación | `README.md`, `docs/ANALISIS-PC.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento | Hecho |
+| Documentación | `README.md`, `docs/ANALISIS-PC.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
+| Prototipo Python | `prototipo/nara_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nara.py`; no es el núcleo Blood | Hecho; pruebas OK |
+| Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
+| Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
 | Nombre y rutas | Proyecto renombrado a Nara: paquete `nara`, namespace `nara`, repo `~/nara`, runtime `~/.local/share/nara` (30-12-2026) | Hecho |
-| Publicación | GitHub y código abierto decididos para más adelante; aún sin repo git | Decidido |
+| Publicación | GitHub y código abierto decididos para más adelante; repo git local ya inicializado | Decidido |
 
 ### 3.2 Medido en este equipo
 
@@ -161,6 +180,8 @@ recordar y adaptar, no para alucinar.
 | Whisper `tiny` | ~1,2 s («Abre Firefox») / ~1,3 s (frase larga); falla nombres sin ayuda |
 | Whisper `base` | ~2,3 s / ~2,6 s; acierta con `initial_prompt` + `hotwords` |
 | Whisper `small` | ~8,3–8,8 s; no compensa en este CPU |
+| Vosk con competidores + `[unk]` (audio sintético, 2 voces) | Mismos competidores y audios: mover `[unk]` de posición no cambió ninguna de 38 transcripciones; siguen falsos positivos («Oye, abre el navegador» → `oye nara` con davefx; «Hola, nada» → `hola nara` con davefx) |
+| Cámara + MediaPipe (prueba exploratoria, 31-12-2026) | VGA WebCam 640×480 30 fps; abrir 0,83 s; iniciar GestureRecognizer 0,18 s; ~13 fps y ~1 núcleo de CPU; sin guardar imágenes |
 | Piper | ~1,0 s frase corta / ~1,5 s frase larga; sin `ffmpeg` |
 | Tamaño en disco | venv ~450 MB; modelos: Piper 134 MB, Vosk 58 MB, Whisper 680 MB |
 | Equipo | PikaOS 4, kernel 7.4, Wayland, AMD Athlon 300U (2C/4T), 6,7 GiB RAM, 39 GiB libres, GPU Vega integrada |
@@ -172,14 +193,17 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 ### 3.3 Lo que todavía no existe
 
 - Helper de voz (`tools/nara_voice.py`): captura, wake, dictado, TTS y protocolo.
+  `tools/record_voice.py` solo graba audios para calibrar; no es el daemon.
+- Grabaciones con voz real: los WAV de calibración aún no se han hecho.
+- Modo música y modo gestual (§6.5): solo diseño y experimento en rama aparte;
+  no existe integración con el daemon.
 - Núcleo probabilístico: `features`, `classifier`, `router`, `memory`,
   `knowledge`, `reflection`, `learner`, `style`, `dialogue`.
 - Lanzador de apps, puente con `opencode run` y carga de configuración TOML.
 - Daemon/servicio systemd y bucle de voz continuo.
 - Pruebas con voz real, con ruido y con el micrófono interno.
-- Repositorio git inicializado, commits, CI y publicación en GitHub. El
-  usuario decidió que sea open source, pero la publicación se hará más
-  adelante; por ahora el repo es local.
+- Publicación en GitHub y CI. El usuario decidió que sea open source, pero la
+  publicación se hará más adelante; por ahora el repo es local y ya tiene git.
 
 ---
 
@@ -327,11 +351,14 @@ sequenceDiagram
 ### 6.2 Pipeline de audio y palabra clave
 
 1. `pw-record --rate 16000 --channels 1 --format s16` alimenta PCM al helper.
-2. Vosk escucha en continuo con una gramática restringida a frases de dos
-   palabras: p. ej. `["oye nara", "hola nara", "hey nara"]`. Vosk actúa como
-   **detector candidato** (spotter), no como juez final: con gramática forzada
-   puede mapear cualquier «oye …» a «oye nara» (medido con «Oye, abre el
-   navegador» y «Oye, nada»).
+2. Vosk escucha en continuo con una gramática de frases de dos palabras.
+   Además de las frases de wake (`oye nara`, `hola nara`, `hey nara`), conviene
+   incluir **competidores** (`oye nada`, `hola nada`, `hey nada`, `oye clara`,
+   `hola clara`, `hey clara`, …) y `[unk]`, porque una gramática cerrada
+   fuerza cualquier «oye …» a «oye nara». En las pruebas sintéticas los
+   competidores quitaron algunos falsos positivos, pero no todos, y mover
+   `[unk]` de posición no cambió ninguna transcripción (31-12-2026). Vosk
+   actúa como **detector candidato** (spotter), no como juez final.
 3. **Verificación en dos etapas**: cuando Vosk devuelve una frase de la lista,
    el helper guarda el buffer de audio (ventana de ~1,5–2 s) y lo verifica con
    Whisper `tiny` (o `base` si se prefiere precisión) antes de despertar:
@@ -391,6 +418,76 @@ sequenceDiagram
 `tiny` (~1,2 s) queda como opción rápida configurable; `small` está descartado
 en este equipo. El wake efectivo puede tardar ~1,3 s (Vosk + verificación)
 antes de pedir la orden; el total desde fin de la orden no cambia.
+
+### 6.5 Modo música y modo gestual (experimento opcional)
+
+**Estado: experimento opcional, apagado por defecto.** Vive en una rama
+aparte y no forma parte del camino crítico ni de las fases 1–2. Surge de dos
+ideas del usuario: llamar a Nara mientras suena música (algo en lo que los
+asistentes comerciales suelen fallar) y pedir atención con un gesto de las
+manos, como el «tiempo fuera» de los deportes.
+
+**Objetivo:** bajar la música y escuchar una orden sin decir «oye Nara» a
+gritos, y sin que la propia canción active a Nara.
+
+**Etapa A — dos aplausos, sin cámara (primera a probar):**
+
+1. El helper detecta dos aplausos separados por 0,15–1,0 s. Un solo aplauso
+   no hace nada.
+2. Si los oye, pausa o baja la música (preferiblemente solo el flujo de
+   música, no todos los sonidos) y escucha durante unos segundos sin exigir
+   «oye Nara».
+3. Si hay orden, la procesa; si no dices nada, restaura la música.
+
+Si las falsas activaciones son aceptables, no hace falta cámara para el caso
+común. La cancelación de eco y una referencia del audio pueden atenuar los
+aplausos que vienen de la propia música.
+
+**Etapa B — cámara como confirmación (solo si la etapa A falla demasiado):**
+
+```text
+dos aplausos -> cámara 3 s -> gesto -> pausa -> orden -> restaurar música
+```
+
+- Tras los dos aplausos se abre la cámara hasta 3 s a 640×480 y se busca un
+  gesto sostenido varios fotogramas; si no aparece, no se hace nada.
+- **Gesto candidato:** se comparan **palma abierta** («alto», que MediaPipe
+  GestureRecognizer ya incluye como `Open_Palm`) y **«T»** (una mano vertical
+  y otra horizontal, como tiempo fuera). La «T» puede ser más difícil porque
+  una mano tapa parte de la otra; se elige la que mida menos fallos.
+- **Privacidad:** nada de imágenes ni vídeo en disco. Solo se mantienen
+  landmarks en memoria y, si acaso, métricas numéricas sin imágenes. La
+  cámara está apagada por defecto, se abre solo tras los aplausos, se cierra
+  al terminar o vencer el tiempo, y su LED debe ser visible. Sin nube y sin
+  reconocimiento de caras.
+
+**Modo música (paralelo, también opcional):**
+
+- La cancelación de eco de PipeWire (`libpipewire-module-echo-cancel`) puede
+  usar la salida del sistema como referencia para atenuar la música en el
+  micrófono; no se ha probado en este equipo.
+- Si el usuario tiene una app que separa el audio por aplicación, puede
+  servir como referencia por app y para pausar solo el reproductor de música.
+- La música que sale de otro altavoz no se puede restar (no hay señal de
+  referencia): ahí ayudarían el aislamiento de voz o los audífonos.
+- Si «oye Nara» aparece en el audio que se está reproduciendo, se descarta
+  como wake: es la canción. Tras un candidato se baja el volumen y se verifica
+  la orden (y la voz del dueño, [VOZ-DUENO.md](VOZ-DUENO.md)).
+
+**Qué debe medir el experimento (rama aparte):**
+
+- tiempo en abrir la cámara y reconocer el gesto;
+- aciertos con palma abierta frente a «T»;
+- falsas activaciones durante una hora de música (aplausos de la canción o de
+  otras personas);
+- latencia desde el segundo aplauso hasta pausar la música;
+- uso de CPU en el Athlon 300U;
+- funcionamiento de noche o con poca luz y a la distancia de uso.
+
+**Límites de seguridad:** el aplauso y el gesto solo piden atención. No
+autorizan OpenCode, borrar memoria ni shell; esas acciones siguen necesitando
+voz del dueño y confirmación con teclado o clic. Otra persona o un vídeo
+pueden pausar la música: es una molestia, no una escalada de privilegios.
 
 ---
 
@@ -1048,6 +1145,15 @@ max_weight = 8.0
 
 [reflection]
 enabled = true
+
+[gestures]                    # experimento opcional; apagado por defecto (§6.5)
+enabled = false
+mode = "claps"                # "claps" (sin cámara) o "claps_gesture"
+claps = 2
+clap_window_ms = 1000
+camera_timeout_ms = 3000
+gesture = "open_palm"         # "open_palm" o "t"; decidir con mediciones
+save_images = false           # siempre false
 ```
 
 ### 11.2 Datos en disco
@@ -1067,6 +1173,8 @@ enabled = true
   classifier.json                 conteos Naive Bayes y pesos del router
   responses.json                  pesos aprendidos por situación y variante
   style.json                      n-gramas/estadísticas de estilo
+  voice-recordings/               WAV de calibración con voz real (local, borrable; no se versiona)
+  experiments/gestures.jsonl      métricas numéricas del experimento gestual (sin imágenes)
   logs/nara.log                   log rotativo (texto, sin audio por defecto)
 ```
 
@@ -1315,6 +1423,15 @@ Orden recomendado dentro de la fase 1: `text` + `features` → tests → `classi
 → tests → `router` → integrar con `main.blood` (`nara parse --probs` o
 similar).
 
+**Experimentos opcionales (fuera de las fases, en ramas aparte):**
+
+- **Voz real:** `tools/record_voice.py` graba 20 llamadas y 20 frases
+  parecidas en silencio y con música para comparar gramáticas y umbrales con
+  los mismos WAV (§17.3). El audio sintético ya no basta para calibrar.
+- **Modo gestual:** dos aplausos sin cámara y, si hace falta, comparación
+  palma abierta vs «T» con aciertos, falsas activaciones, latencia y CPU
+  (§6.5, §17.5). Apagado por defecto y sin guardar imágenes.
+
 ---
 
 ## 17. Pruebas y métricas
@@ -1359,11 +1476,31 @@ similar).
 
 ### 17.3 Pruebas con voz real (fase 3–4)
 
+Primero, grabar con `tools/record_voice.py` (local, 16 kHz mono, en
+`~/.local/share/nara/voice-recordings/`):
+
+- 20 llamadas de wake («Oye Nara», «Hola Nara», «Hey Nara»);
+- 20 frases parecidas que no deben activar («Oye, nada», «Hola, clara»,
+  «Oye, abre el navegador», «Nara» suelto, …);
+- los mismos casos en silencio y con música.
+
+Comparar con los mismos WAV: gramática de wake sola frente a gramática con
+competidores y `[unk]`, y verificación con Whisper `tiny`/`base`. Medir
+activaciones correctas, falsas activaciones por hora, WER percibido y latencia
+por etapa.
+
 - 20 órdenes de apps, 10 de OpenCode, 10 de memoria/charla, con y sin ruido.
-- Medir: tasa de activación, falsos positivos por hora, WER percibido, latencia
-  por etapa, correcciones necesarias.
 - Ajustar `silence_ms`, umbral RMS, `min_confidence`, prompt/hotwords y frases
   de wake con datos reales, no con audio sintético.
+
+### 17.5 Experimento gestual (rama aparte, sin imágenes)
+
+- Pruebas unitarias de detección de dos aplausos con audio sintético (dos
+  aplausos válidos, uno solo, separación excesiva, ruido continuo).
+- Benchmarks de cámara: apertura, FPS, CPU y latencia de gesto.
+- Sesiones guiadas con palma abierta vs «T» y una hora de música para contar
+  falsas activaciones.
+- Verificar que no se crea ningún archivo de imagen o vídeo.
 
 ### 17.4 Objetivos de calidad
 
@@ -1378,6 +1515,7 @@ similar).
 | Memoria | 0 recuerdos inventados; 100 % de «no lo sé» cuando no hay dato |
 | Desconocimiento honesto | 100 % de casos no sabidos responden «no lo sé» / «no conozco»; 0 % inventa |
 | Enseñanza | 100 % de alias y hechos enseñados se recuerdan en la siguiente consulta |
+| Modo música (dos aplausos) | medir primero; falsas activaciones < 1/hora antes de considerarlo (objetivo provisional) |
 
 ---
 
@@ -1397,6 +1535,9 @@ similar).
 | Aprender un dato erróneo o malicioso | Respuesta incorrecta o riesgo | Lo enseñado se etiqueta como del usuario y se atribuye; se corrige/olvida fácil; órdenes nuevas solo si mapean a acciones seguras |
 | Licencias (Piper GPL, modelos) | Problema al publicar | Piper como proceso separado; modelos fuera del repo; atribuciones en `THIRD_PARTY_NOTICES.md` |
 | Nombre de repo ocupado | Fricción al publicar | Elegir nombre y comprobar GitHub antes de la fase 5 |
+| Cámara y privacidad | Desconfianza; imágenes sensibles | Apagada por defecto; se abre solo tras dos aplausos; sin guardar imágenes; LED visible; interruptor |
+| Dos aplausos en música o vídeo | Pausas molestas | Medir falsas activaciones por hora; si son altas, confirmar con gesto; restaurar si no hay orden |
+| Gesto con poca luz o manos ocluidas | No detecta o falla | Comparar palma abierta vs «T»; confianza y varios fotogramas; timeout; nunca autoriza acciones sensibles |
 | El documento se desactualiza | Una IA o persona asume cosas falsas | Protocolo §0; actualizar §3 y §16 en cada tarea |
 
 ---
@@ -1411,7 +1552,7 @@ similar).
 | D4 | Vosk (gramática de 2 palabras) como spotter de wake + verificación con Whisper antes de despertar | Vosk solo da falsos positivos con «Oye, abre…»/«Oye, nada»; ver §6.2 | Vigente; calibrar con voz real |
 | D5 | Whisper `base` por defecto, `tiny` opcional, `small` descartado | Mejor equilibrio precisión/tiempo en este CPU | Vigente; recalibrar con voz real |
 | D6 | Piper como TTS externo; voces davefx/sharvard | Local, sin `ffmpeg`; GPL aislada | Vigente |
-| D7 | Sin LLM ni red neuronal en el camino crítico | Hardware y objetivo del usuario | Vigente |
+| D7 | Sin LLM ni red neuronal en el camino crítico | Hardware y objetivo del usuario | Vigente; el experimento gestual opcional (MediaPipe) queda fuera del camino crítico, apagado por defecto y sujeto a revisión si se adopta |
 | D8 | Núcleo probabilístico con algoritmos clásicos | «Parecer IA sin serlo» de forma explicable | Propuesto (fase 1–2) |
 | D9 | Charla reflexiva ELIZA + honestidad; decir «no sé» | Efecto ELIZA sin engañar; requisito del usuario | Propuesto |
 | D10 | Memoria y pesos en JSON/JSONL legibles, con borrado | Privacidad, auditoría y facilidad de desarrollo | Propuesto |
@@ -1422,6 +1563,9 @@ similar).
 | D15 | Nombre definitivo: **Nara** (renombrado hecho el 30-12-2026) | Elegido por el usuario; «Eris» se descartó por sonar como «eres» y por colisiones | Vigente |
 | D16 | «No sé» explícito y aprendizaje por enseñanza | Requisito del usuario: decir cuando no sabe algo para que lo aprenda (hechos, alias, órdenes seguras) | Vigente; se implementa en fase 2 |
 | D17 | GitHub y código abierto más adelante; por ahora repo local sin publicar | Decisión del usuario (30-12-2026) | Vigente |
+| D18 | Modo música y modo gestual como experimento opcional, apagado por defecto y sin guardar imágenes | Idea del usuario; privacidad y bajo riesgo | Vigente (experimento) |
+| D19 | Empezar por dos aplausos sin cámara; añadir gesto solo si hay demasiadas falsas activaciones; comparar palma abierta vs «T» | Menor complejidad y privacidad; propuesta de Claude | Vigente (experimento) |
+| D20 | Grabar voz real (20 wake + 20 parecidas, silencio y música) antes de calibrar wake | El audio sintético ya no aporta; `tools/record_voice.py` | Vigente; pendiente de grabar |
 
 ---
 
@@ -1445,19 +1589,27 @@ decir «no sé» para aprender (D16). Quedan:
 6. **Voz Piper**: ¿davefx, sharvard u otra?
 7. **Sugerencias de hábitos**: ¿apagadas por defecto (propuesta) o encendidas
    cuando haya datos?
+8. **Modo gestual**: ¿lo dejamos como experimento activable manualmente,
+   apagado por defecto? Propuesta: sí; primero dos aplausos sin cámara y
+   cámara solo si hace falta; palma abierta vs «T» se decide con mediciones.
+9. **Números de ayuda** del protocolo de crisis: el prototipo usa *4141 y 131
+   (Chile); confirmar país y si se deja configurable.
 
 ### 20.2 Próximo paso técnico recomendado
 
-1. Implementar fase 1 en Blood: `src/text.blood`, `src/features.blood`,
+1. Grabar voz real con `tools/record_voice.py` (20 llamadas + 20 frases
+   parecidas, en silencio y con música) y comparar gramáticas y verificación
+   con los mismos WAV (§17.3).
+2. En rama aparte, prototipar dos aplausos y comparar palma abierta vs «T»
+   (aciertos, falsas activaciones, latencia, CPU), sin guardar imágenes
+   (§6.5, §17.5).
+3. Implementar fase 1 en Blood: `src/text.blood`, `src/features.blood`,
    `src/classifier.blood`, `src/router.blood`, con tests y `blood lint` limpio.
-2. Implementar fase 2 (memoria, `knowledge`, reflexión, diálogo): incluir el
+4. Implementar fase 2 (memoria, `knowledge`, reflexión, diálogo): incluir el
    flujo «no sé → decir que no sabe → preguntar → enseñar → guardar → usar» y
    los tests de conocimiento enseñado.
-3. En fase 3, probar el wake con voz real usando Vosk + verificación en dos
-   etapas; si los falsos positivos siguen, entrenar un modelo openWakeWord
-   propio para «Nara».
-4. Después, helper de voz + acciones y prueba con micrófono real lo antes
-   posible.
+5. Helper de voz + acciones y prueba con micrófono real; el modo música y el
+   modo gestual se integran solo si los experimentos los justifican.
 
 ---
 
@@ -1476,6 +1628,8 @@ decir «no sé» para aprender (D16). Quedan:
 | Efecto ELIZA | Atribuir comprensión a un programa que refleja frases y guarda contexto. |
 | Episodio | Registro de un turno o acción en la memoria. |
 | Conocimiento enseñado | Hecho, alias u orden que el usuario enseñó cuando Nara dijo «no sé»; se guarda en `knowledge.jsonl` o `profile.json`. |
+| Modo gestual | Experimento opcional y apagado por defecto: dos aplausos (y quizá un gesto de palma o «T») para pausar la música y escuchar una orden, sin guardar imágenes. |
+| Modo música | Uso de la referencia de audio del sistema (cancelación de eco) para oír a Nara mientras suena música. |
 | RAG (aquí) | Recuperar recuerdos relevantes por similitud para usarlos en la respuesta. |
 
 ## Apéndice B. Referencias
