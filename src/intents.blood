@@ -1,0 +1,435 @@
+// Emparejador de ordenes de Nara.
+//
+// Adaptado de HassIL (home-assistant/hassil, Apache-2.0): plantillas de frase
+// con alternativas `(a|b)`, opcionales `[el|la]`, listas `{lista:slot}`,
+// reglas `<nombre>` y comodin `{*:slot}`. Se reescribio el subconjunto
+// necesario en Blood para no depender de Python ni de Home Assistant.
+namespace nara.intents
+
+pub struct Token {
+    pub text: str
+    pub slot: str
+    pub wild: bool
+}
+
+pub struct Variant {
+    pub tokens: Vec<Token>
+}
+
+pub struct Intent {
+    pub name: str
+    pub templates: Vec<str>
+}
+
+pub struct Match {
+    pub intent: str
+    pub slots: Map<str, str>
+}
+
+pub struct Engine {
+    pub lists: Map<str, Vec<str>>
+    pub rules: Map<str, str>
+    pub intents: Vec<Intent>
+}
+
+struct Word {
+    norm: str
+    raw: str
+}
+
+/// Minusculas, sin acentos ni signos: "Abre Firefox," -> "abre firefox".
+pub fn normalize(s: str) -> str {
+    let folded = s.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u").replace("ü", "u").replace("ñ", "n")
+    folded = folded.replace("Á", "a").replace("É", "e").replace("Í", "i").replace("Ó", "o").replace("Ú", "u").replace("Ü", "u").replace("Ñ", "n")
+    let lower = std.text.ascii_lower_str(folded)
+    let out = std.bytes.Bytes.new()
+    let pending_space = false
+    let any = false
+    for i in 0..lower.len() {
+        let b: u8 = lower.byte(i)
+        if (b >= 97 && b <= 122) || (b >= 48 && b <= 57) {
+            if pending_space && any {
+                out.push_byte(32)
+            }
+            out.push_byte(b)
+            pending_space = false
+            any = true
+        } else {
+            pending_space = true
+        }
+    }
+    out.to_str() ?? ""
+}
+
+pub fn Engine.new() -> Engine {
+    Engine {
+        lists: Map.new<str, Vec<str>>(),
+        rules: Map.new<str, str>(),
+        intents: Vec.new<Intent>(),
+    }
+}
+
+pub fn Engine.add_list(mut e: Engine, name: str, values: Vec<str>) {
+    e.lists.insert(name.clone(), values.clone())
+}
+
+pub fn Engine.add_rule(mut e: Engine, name: str, template: str) {
+    e.rules.insert(name.clone(), template.clone())
+}
+
+pub fn Engine.add_intent(mut e: Engine, name: str, templates: Vec<str>) {
+    e.intents.push(Intent { name: name.clone(), templates: templates.clone() })
+}
+
+fn is_group_open(b: u8) -> bool {
+    b == 40 || b == 91 || b == 123 || b == 60
+}
+
+fn is_group_close(b: u8) -> bool {
+    b == 41 || b == 93 || b == 125 || b == 62
+}
+
+fn matching_close(open_b: u8) -> u8 {
+    if open_b == 40 { 41 }
+    else if open_b == 91 { 93 }
+    else if open_b == 123 { 125 }
+    else { 62 }
+}
+
+fn find_close(s: str, open_pos: u64, open_b: u8, close_b: u8) -> u64 {
+    let depth: u64 = 1
+    let i: u64 = open_pos + 1
+    while i < s.len() {
+        let b: u8 = s.byte(i)
+        if b == open_b {
+            depth += 1
+        } else if b == close_b {
+            depth -= 1
+            if depth == 0 {
+                return i
+            }
+        }
+        i += 1
+    }
+    u64.MAX
+}
+
+/// Corta `content` por `|` solo en el nivel exterior.
+fn split_top(content: str) -> Vec<str> {
+    let parts = Vec.new<str>()
+    let depth: u64 = 0
+    let start: u64 = 0
+    let i: u64 = 0
+    while i < content.len() {
+        let b: u8 = content.byte(i)
+        if is_group_open(b) {
+            depth += 1
+        } else if is_group_close(b) {
+            if depth > 0 {
+                depth -= 1
+            }
+        } else if b == 124 && depth == 0 {
+            parts.push(content[start..i].clone())
+            start = i + 1
+        }
+        i += 1
+    }
+    parts.push(content[start..content.len()].clone())
+    parts
+}
+
+fn variants_from_text(text: str) -> Vec<Variant> {
+    let tokens = Vec.new<Token>()
+    let norm = normalize(text)
+    if norm.len() > 0 {
+        for w in norm.split(" ") {
+            if w.len() > 0 {
+                tokens.push(Token { text: w.clone(), slot: "", wild: false })
+            }
+        }
+    }
+    let out = Vec.new<Variant>()
+    out.push(Variant { tokens })
+    out
+}
+
+fn cross(a: Vec<Variant>, b: Vec<Variant>) -> Vec<Variant> {
+    let out = Vec.new<Variant>()
+    for av in a {
+        for bv in b {
+            let tokens = Vec.new<Token>()
+            for t in av.tokens {
+                tokens.push(t.clone())
+            }
+            for t in bv.tokens {
+                tokens.push(t.clone())
+            }
+            out.push(Variant { tokens })
+        }
+    }
+    out
+}
+
+fn expand_group(e: Engine, open_b: u8, content: str, depth: u64) -> Vec<Variant> {
+    let choices = Vec.new<Variant>()
+    if open_b == 40 {
+        // (a|b): una alternativa.
+        for branch in split_top(content) {
+            for v in expand_template(e, branch, depth + 1) {
+                choices.push(v.clone())
+            }
+        }
+        return choices
+    }
+    if open_b == 91 {
+        // [a|b]: opcional, tambien puede no aparecer.
+        choices.push(Variant { tokens: Vec.new<Token>() })
+        for branch in split_top(content) {
+            for v in expand_template(e, branch, depth + 1) {
+                choices.push(v.clone())
+            }
+        }
+        return choices
+    }
+    if open_b == 123 {
+        // {lista:slot} o comodin {*:slot}.
+        let colon = content.find(":") ?? u64.MAX
+        let list_name = if colon == u64.MAX { content.clone() } else { content[0..colon].clone() }
+        let slot_name = if colon == u64.MAX { "" } else { content[colon + 1..content.len()].clone() }
+        if list_name == "*" {
+            let slot = if slot_name.len() > 0 { slot_name.clone() } else { "text" }
+            let tokens = Vec.new<Token>()
+            tokens.push(Token { text: "", slot, wild: true })
+            choices.push(Variant { tokens })
+            return choices
+        }
+        let values = match e.lists.lookup(list_name) {
+            .Some(v) => v,
+            .None => return choices,
+        }
+        let slot = if slot_name.len() > 0 { slot_name.clone() } else { list_name.clone() }
+        for value in values {
+            let tokens = Vec.new<Token>()
+            let norm = normalize(value)
+            for w in norm.split(" ") {
+                if w.len() > 0 {
+                    tokens.push(Token { text: w.clone(), slot: slot.clone(), wild: false })
+                }
+            }
+            if tokens.len() > 0 {
+                choices.push(Variant { tokens })
+            }
+        }
+        return choices
+    }
+    if open_b == 60 {
+        // <regla>: se expande como otra plantilla.
+        if depth > 8 {
+            return choices
+        }
+        let name = content.trim()
+        let rule = match e.rules.lookup(name) {
+            .Some(r) => r,
+            .None => return choices,
+        }
+        return expand_template(e, rule, depth + 1)
+    }
+    choices
+}
+
+fn expand_template(e: Engine, template: str, depth: u64) -> Vec<Variant> {
+    let variants = Vec.new<Variant>()
+    variants.push(Variant { tokens: Vec.new<Token>() })
+    let lit_start: u64 = 0
+    let i: u64 = 0
+    while i < template.len() {
+        let b: u8 = template.byte(i)
+        if is_group_open(b) {
+            if i > lit_start {
+                variants = cross(variants, variants_from_text(template[lit_start..i]))
+            }
+            let close_b = matching_close(b)
+            let end = find_close(template, i, b, close_b)
+            if end == u64.MAX {
+                // Delimitador sin cerrar: el resto se toma como texto literal.
+                variants = cross(variants, variants_from_text(template[i..template.len()]))
+                lit_start = template.len()
+                i = template.len()
+                break
+            }
+            let choices = expand_group(e, b, template[i + 1..end].clone(), depth)
+            variants = cross(variants, choices)
+            i = end + 1
+            lit_start = i
+        } else {
+            i += 1
+        }
+    }
+    if lit_start < template.len() {
+        variants = cross(variants, variants_from_text(template[lit_start..template.len()]))
+    }
+    variants
+}
+
+fn tokenize_input(text: str) -> Vec<Word> {
+    let out = Vec.new<Word>()
+    for raw in text.split(" ") {
+        if raw.len() == 0 {
+            continue
+        }
+        let norm = normalize(raw)
+        if norm.len() == 0 {
+            continue
+        }
+        out.push(Word { norm, raw: raw.clone() })
+    }
+    out
+}
+
+fn join_raw(words: Vec<Word>, start: u64) -> str {
+    let parts = Vec.new<str>()
+    let i: u64 = start
+    while i < words.len() {
+        if words.get_cloned(i) is .Some(w) {
+            parts.push(w.raw)
+        }
+        i += 1
+    }
+    std.text.join(parts, " ")
+}
+
+fn put_slot(mut slots: Map<str, str>, name: str, value: str) {
+    if name.len() == 0 || value.len() == 0 {
+        return
+    }
+    if slots.lookup(name) is .Some(prev) {
+        let merged = prev
+        merged.push(" ")
+        merged.push(value)
+        slots.insert(name.clone(), merged)
+    } else {
+        slots.insert(name.clone(), value.clone())
+    }
+}
+
+fn match_variant(variant: Variant, words: Vec<Word>) -> Option<Map<str, str>> {
+    let slots = Map.new<str, str>()
+    let wi: u64 = 0
+    let ti: u64 = 0
+    while ti < variant.tokens.len() {
+        let tok = match variant.tokens.get_cloned(ti) {
+            .Some(t) => t,
+            .None => return .None,
+        }
+        if tok.wild {
+            // El comodin solo puede ir al final y necesita al menos una palabra.
+            if ti + 1 != variant.tokens.len() || wi >= words.len() {
+                return .None
+            }
+            let captured = join_raw(words, wi)
+            put_slot(mut slots, tok.slot, captured)
+            wi = words.len()
+        } else {
+            if wi >= words.len() {
+                return .None
+            }
+            let word = match words.get_cloned(wi) {
+                .Some(x) => x,
+                .None => return .None,
+            }
+            if word.norm != tok.text {
+                return .None
+            }
+            if tok.slot.len() > 0 {
+                put_slot(mut slots, tok.slot, tok.text)
+            }
+            wi += 1
+        }
+        ti += 1
+    }
+    if wi != words.len() {
+        return .None
+    }
+    .Some(slots)
+}
+
+/// Empareja la frase completa. Gana la primera intencion que coincida.
+pub fn Engine.match_text(e: Engine, text: str) -> Option<Match> {
+    let words = tokenize_input(text)
+    if words.len() == 0 {
+        return .None
+    }
+    for intent in e.intents {
+        for template in intent.templates {
+            let variants = expand_template(e, template, 0)
+            for v in variants {
+                if match_variant(v, words) is .Some(slots) {
+                    return .Some(Match { intent: intent.name.clone(), slots })
+                }
+            }
+        }
+    }
+    .None
+}
+
+/// Configuracion de ejemplo para pruebas y para el CLI `nara parse`.
+pub fn demo_engine() -> Engine {
+    let e = Engine.new()
+    e.add_list("apps", ["firefox", "navegador", "opencode", "calculadora", "terminal"].to_vec())
+    e.add_rule("abrir", "(abre|abrir|lanza|lanzar|inicia) [el|la]")
+    e.add_intent("abrir_opencode", [
+        "[oye] [nara] <abrir> opencode [y] (escribe|haz|crea|programa|pide) [que] [me] {*:prompt}",
+    ].to_vec())
+    e.add_intent("abrir_app", [
+        "[oye] [nara] <abrir> {apps:app} [por favor]",
+    ].to_vec())
+    e.add_intent("continuar", [
+        "[oye] [nara] (continua|sigue|hazlo otra vez) [por favor]",
+    ].to_vec())
+    e
+}
+
+priv fn demo_match(text: str) -> Match {
+    let e = demo_engine()
+    e.match_text(text) ?? Match { intent: "", slots: Map.new<str, str>() }
+}
+
+test "normaliza acentos, mayusculas y signos" {
+    assert normalize("¡Abre OpenCode, por favor!") == "abre opencode por favor"
+    assert normalize("  Función   en Blood  ") == "funcion en blood"
+}
+
+test "abre una app de la lista" {
+    let m = demo_match("Abre Firefox, por favor")
+    assert m.intent == "abrir_app"
+    assert (m.slots.lookup("app") ?? "") == "firefox"
+}
+
+test "acepta la palabra clave y el articulo opcional" {
+    let m = demo_match("Oye Nara, abre la calculadora")
+    assert m.intent == "abrir_app"
+    assert (m.slots.lookup("app") ?? "") == "calculadora"
+}
+
+test "abrir opencode captura el prompt tal como se dijo" {
+    let m = demo_match("Abre OpenCode y escribe una función en Blood que sume dos números")
+    assert m.intent == "abrir_opencode"
+    assert (m.slots.lookup("prompt") ?? "") == "una función en Blood que sume dos números"
+}
+
+test "abrir opencode a secas sigue siendo abrir app" {
+    let m = demo_match("abre opencode")
+    assert m.intent == "abrir_app"
+    assert (m.slots.lookup("app") ?? "") == "opencode"
+}
+
+test "continuar sin argumentos" {
+    let m = demo_match("Nara, continúa por favor")
+    assert m.intent == "continuar"
+}
+
+test "una orden desconocida no coincide" {
+    let e = demo_engine()
+    assert e.match_text("pon música").is_none()
+    assert e.match_text("").is_none()
+}

@@ -1,0 +1,59 @@
+namespace nara
+
+fn usage() -> str {
+    "Uso:\n  nara parse \"<frase>\"\n  nara say <situacion> [app]\n"
+}
+
+fn demo_grammar() -> nara.nlg.Grammar {
+    let g = nara.nlg.Grammar.new()
+    g.add("abrir", "#open# #app#.", 1)
+    g.add("open", "Vale, abriendo", 3)
+    g.add("open", "Hecho, abro", 2)
+    g.add("open", "Listo, abriendo", 1)
+    g.add("generico", "Hecho.", 1)
+    g
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let cmd = args.get_cloned(0) ?? ""
+    if cmd == "parse" {
+        let parts = Vec.new<str>()
+        if args.len() > 1 {
+            for i in 1..args.len() {
+                if args.get_cloned(i) is .Some(w) {
+                    parts.push(w)
+                }
+            }
+        }
+        let text = std.text.join(parts, " ")
+        let e = nara.intents.demo_engine()
+        match e.match_text(text) {
+            .Some(m) => {
+                std.sys.Stdio.write_out("intent: ${m.intent}\n")?
+                for key in m.slots.keys() {
+                    let value = m.slots.lookup(key) ?? ""
+                    std.sys.Stdio.write_out("slot ${key}: ${value}\n")?
+                }
+            }
+            .None => std.sys.Stdio.write_out("sin coincidencia\n")?,
+        }
+    } else if cmd == "say" {
+        let situation = args.get_cloned(1) ?? "generico"
+        let app = args.get_cloned(2) ?? "Firefox"
+        let g = demo_grammar()
+        let vars = Map.new<str, str>()
+        vars.insert("app", app)
+        std.sys.Stdio.write_out("${g.render_for(situation, vars, 7)}\n")?
+    } else {
+        std.sys.Stdio.write_out(usage())?
+    }
+}
+
+test "la gramatica de ejemplo responde" {
+    let g = demo_grammar()
+    let vars = Map.new<str, str>()
+    vars.insert("app", "Firefox")
+    let phrase = g.render_for("abrir_ok", vars, 7)
+    assert phrase.ends_with("Firefox.")
+}

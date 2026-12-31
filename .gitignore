@@ -1,0 +1,13 @@
+# Blood
+.blood/
+*.exe
+*.dll
+*.o
+*.obj
+/nara
+
+# Entorno local de herramientas y modelos (no se versionan)
+.venv/
+models/
+tools/__pycache__/
+*.pyc

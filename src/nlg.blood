@@ -1,0 +1,189 @@
+// Generador de respuestas de Nara.
+//
+// Adaptado de la idea de Tracery (galaxykate/tracery, Apache-2.0): una
+// gramatica de simbolos `#nombre#` que se expanden a alternativas. Aqui se
+// anaden pesos por alternativa y un selector por situacion (`abrir_ok` cae a
+// `abrir` y luego a `generico`) para que la frase dependa del contexto.
+namespace nara.nlg
+
+pub struct Alt {
+    pub text: str
+    pub weight: u64
+}
+
+pub struct Grammar {
+    pub rules: Map<str, Vec<Alt>>
+}
+
+@derive(Copy)
+struct Rng {
+    state: u64
+}
+
+@overflow(wrap)
+fn Rng.next(mut r: Rng) -> u64 {
+    r.state = r.state * 6364136223846793005 + 1442695040888963407
+    r.state
+}
+
+fn Rng.below(mut r: Rng, n: u64) -> u64 {
+    if n == 0 { 0 } else { r.next() % n }
+}
+
+pub fn Grammar.new() -> Grammar {
+    Grammar { rules: Map.new<str, Vec<Alt>>() }
+}
+
+/// Anade una alternativa a `symbol`. Un peso 0 cuenta como 1.
+pub fn Grammar.add(mut g: Grammar, symbol: str, text: str, weight: u64) {
+    let alts = match g.rules.lookup(symbol) {
+        .Some(v) => v,
+        .None => Vec.new<Alt>(),
+    }
+    let w = if weight == 0 { 1 } else { weight }
+    alts.push(Alt { text: text.clone(), weight: w })
+    g.rules.insert(symbol.clone(), alts)
+}
+
+fn pick(alts: Vec<Alt>, mut rng: Rng) -> str {
+    let total: u64 = 0
+    for a in alts {
+        total += a.weight
+    }
+    let ticket = rng.below(total)
+    let chosen = ""
+    for a in alts {
+        if ticket < a.weight {
+            chosen = a.text.clone()
+            break
+        }
+        ticket -= a.weight
+    }
+    chosen
+}
+
+fn expand(g: Grammar, symbol: str, vars: Map<str, str>, depth: u64, mut rng: Rng) -> str {
+    // Las variables de la situacion mandan sobre la gramatica: sirven para
+    // insertar datos (app, proyecto, error) sin escapar texto.
+    if vars.lookup(symbol) is .Some(v) {
+        return v
+    }
+    if depth > 8 {
+        return ""
+    }
+    let alts = match g.rules.lookup(symbol) {
+        .Some(a) => a,
+        .None => return "",
+    }
+    if alts.len() == 0 {
+        return ""
+    }
+    let chosen = pick(alts, mut rng)
+    expand_text(g, chosen, vars, depth, mut rng)
+}
+
+fn expand_text(g: Grammar, text: str, vars: Map<str, str>, depth: u64, mut rng: Rng) -> str {
+    let out = ""
+    let rest = text.clone()
+    loop {
+        let start = rest.find("#") ?? u64.MAX
+        if start == u64.MAX {
+            out.push(rest)
+            break
+        }
+        // Texto literal antes de la marca.
+        if start > 0 {
+            out.push(rest[0..start])
+        }
+        let tail = rest[start + 1..rest.len()]
+        let rel_end = tail.find("#") ?? u64.MAX
+        if rel_end == u64.MAX {
+            // Marca sin cerrar: se conserva tal cual.
+            out.push(rest[start..rest.len()])
+            break
+        }
+        let name = tail[0..rel_end]
+        out.push(expand(g, name, vars, depth + 1, mut rng))
+        rest = tail[rel_end + 1..tail.len()].clone()
+        if rest.len() == 0 {
+            break
+        }
+    }
+    out
+}
+
+/// Expande `symbol` usando `seed` para elegir alternativas.
+pub fn Grammar.render(g: Grammar, symbol: str, vars: Map<str, str>, seed: u64) -> str {
+    let rng = Rng { state: seed }
+    expand(g, symbol, vars, 0, mut rng)
+}
+
+/// Como `render`, pero si no existe la situacion exacta prueba su prefijo
+/// antes de `_` (`abrir_error` -> `abrir`) y por ultimo `generico`.
+pub fn Grammar.render_for(g: Grammar, situation: str, vars: Map<str, str>, seed: u64) -> str {
+    if g.rules.contains(situation) {
+        return g.render(situation, vars, seed)
+    }
+    let cut = situation.find("_") ?? u64.MAX
+    if cut != u64.MAX {
+        let base = situation[0..cut]
+        if g.rules.contains(base) {
+            return g.render(base, vars, seed)
+        }
+    }
+    g.render("generico", vars, seed)
+}
+
+test "las alternativas son deterministas con la misma semilla" {
+    let g = Grammar.new()
+    g.add("saludo", "Hola", 1)
+    g.add("saludo", "Buenas", 1)
+    g.add("saludo", "Que tal", 1)
+    let vars = Map.new<str, str>()
+    let a = g.render("saludo", vars, 42)
+    let b = g.render("saludo", vars, 42)
+    assert a == b
+    assert a == "Hola" || a == "Buenas" || a == "Que tal"
+}
+
+test "las variables y los simbolos anidados se sustituyen" {
+    let g = Grammar.new()
+    g.add("generico", "Hecho.", 1)
+    g.add("abrir", "#open# #app#.", 1)
+    g.add("open", "Abriendo", 1)
+    g.add("open", "Abro", 1)
+    let vars = Map.new<str, str>()
+    vars.insert("app", "Firefox")
+    let phrase = g.render_for("abrir_ok", vars, 7)
+    assert phrase == "Abriendo Firefox." || phrase == "Abro Firefox."
+}
+
+test "el peso inclina la eleccion" {
+    let g = Grammar.new()
+    g.add("raro", "raro", 0)
+    g.add("comun", "comun", 1000)
+    g.add("peso", "#raro#", 1)
+    g.add("peso", "#comun#", 1000)
+    let vars = Map.new<str, str>()
+    let comunes: u64 = 0
+    for i in 0..100u64 {
+        if g.render("peso", vars, i) == "comun" {
+            comunes += 1
+        }
+    }
+    assert comunes > 90
+}
+
+test "situacion desconocida cae a generico" {
+    let g = Grammar.new()
+    g.add("generico", "No entendi.", 1)
+    let vars = Map.new<str, str>()
+    assert g.render_for("algo_raro", vars, 1) == "No entendi."
+}
+
+test "un simbolo desconocido se expande a vacio" {
+    let g = Grammar.new()
+    g.add("generico", "Hola #nadie#!", 1)
+    let vars = Map.new<str, str>()
+    assert g.render("generico", vars, 1) == "Hola !"
+}
