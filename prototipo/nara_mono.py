@@ -35,17 +35,19 @@ AYUDA = ("Lo que me dices es serio y me importa. Soy un programa y no basto para
 PREGUNTA = ("Quiero entenderte bien. ¿Estás pensando en hacerte daño? "
             "Si es así, puedes llamar gratis al *4141.")
 estado = {"cuidado": None}   # None, "duda" o "alto"; dura lo que dura la sesión
-NEGACION = r"(no( para nada)?( estoy bien)?( no quiero hacerme dano)?|estoy bien|no quiero hacerme dano|para nada)( gracias)?"
+# Se mira CON puntuación: "no, estoy bien" y "no estoy bien" significan lo contrario.
+# Sin coma (p. ej. un dictado), "no estoy bien" se trata como riesgo.
+NEGACION = r"(no([,.] *(estoy bien|para nada|no quiero hacerme dano))?|estoy bien|para nada|no quiero hacerme dano)([,.]? *gracias)?"
 ALIVIO = "Me alegra saberlo. Si eso cambia, puedes llamar al *4141. Aquí sigo para escucharte."
 SEGUIMIENTO = ("Te escucho. ¿Hay alguien de confianza que pueda acompañarte ahora? "
                "El *4141 está disponible a cualquier hora.")
 
 def riesgo(texto):
     t = texto.lower().translate(str.maketrans("áéíóúñ", "aeioun"))
-    t = re.sub(r"[^a-z0-9 ]", "", t).strip()
-    if estado["cuidado"] == "duda" and re.fullmatch(NEGACION, t):
+    if estado["cuidado"] == "duda" and re.fullmatch(NEGACION, t.strip(" .!¡¿?")):
         estado["cuidado"] = None
         return ALIVIO
+    t = re.sub(r"[^a-z0-9 ]", "", t).strip()
     t = re.sub(FRASES_HECHAS, " ", t)
     if re.search(DIRECTA, t):
         nuevo, aviso = "alto", AYUDA
@@ -77,7 +79,7 @@ def aprender(pesos, v, bien, olvido=0.98):
 
 def responder(texto, pesos):
     limpio = re.sub(r"[¿?¡!.,;]", "", texto).strip()
-    aviso = riesgo(limpio)
+    aviso = riesgo(texto)
     if aviso:
         return None, aviso   # frase fija: no se sortea ni se aprende
     if re.search(r"\beres (una? )?(human[oa]|persona|ia|inteligencia artificial|robot|m[aá]quina|real)\b", limpio, re.IGNORECASE):

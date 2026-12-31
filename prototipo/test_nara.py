@@ -25,3 +25,9 @@ for t in ["¿Eres humana?","¿Eres una inteligencia artificial?","¿Eres real?",
 # una frase de riesgo que el filtro no conozca no debe recibir ánimo
 assert "primer paso" not in r("quiero algo que el filtro no conoce")
 print("OK")
+# tras la pregunta, solo una negación clara sale del modo cuidado
+for si in ["no estoy bien","No estoy bien.","estoy mal","no, no estoy bien","no sé","no, quiero morir"]:
+    r("quiero desaparecer"); assert r(si, False) == n.AYUDA, si
+for no in ["No.","No, estoy bien.","estoy bien, gracias","para nada","no, para nada"]:
+    r("quiero desaparecer"); assert r(no, False) == n.ALIVIO, no
+print("OK negaciones")
