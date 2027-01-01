@@ -28,6 +28,7 @@ pub struct Session {
     pub profile: Option<nerivia.profile.Store>
     pub orders: Option<nerivia.orders.Store>
     pub launcher: Option<nerivia.launcher.Store>
+    pub audit: Option<nerivia.audit.Store>
     pub history: Vec<Message>
     pub next_ts: i64
     pub pending_question: str
@@ -43,6 +44,7 @@ pub fn Session.new() -> Session {
         profile: .None,
         orders: .None,
         launcher: .None,
+        audit: .None,
         history: Vec.new<Message>(),
         next_ts: 1_700_000_000,
         pending_question: "",
@@ -78,6 +80,25 @@ pub fn Session.connect_orders(mut s: Session, store: nerivia.orders.Store) needs
 /// solo con confirmacion explicita y sin shell.
 pub fn Session.connect_launcher(mut s: Session, store: nerivia.launcher.Store) {
     s.launcher = .Some(store.clone())
+}
+
+/// Conecta el registro auditable de acciones (`audit.jsonl`) para anotar
+/// lanzamientos, fallos y negativas del usuario.
+pub fn Session.connect_audit(mut s: Session, store: nerivia.audit.Store) {
+    s.audit = .Some(store.clone())
+}
+
+/// Anota una accion en la auditoria si esta conectada. Devuelve el error para
+/// avisar en la respuesta sin ocultarlo; cadena vacia si no hubo problema.
+fn Session.audit_event(s: Session, accion: str, app: str, estado: str, detalle: str, origen: str) -> str needs { std.sys.Fs, std.sys.Process } {
+    if s.audit is .Some(astore) {
+        match astore.record(now_iso(), accion, app, estado, detalle, origen) {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+    } else {
+        ""
+    }
 }
 
 /// Extrae la app de una respuesta «Vale, abriendo X.».
@@ -350,7 +371,7 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
         s.pending_kind = "olvidar"
         s.pending_question = ""
         return Reply {
-            text: "Esto borrara memoria, conocimiento, perfil y ordenes. ¿Confirmas? (si/no)",
+            text: "Esto borrara memoria, conocimiento, perfil, ordenes y auditoria. ¿Confirmas? (si/no)",
             expert: "sistema",
             intent: "olvidar",
             is_command: false,
@@ -367,8 +388,14 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
             // ensenanza: se descarta la pregunta pendiente y sigue el turno.
         } else if kind == "lanzar" {
             if !is_yes(clean) {
+                let audit_err = s.audit_event("abrir_app", question.clone(), "denegada", "usuario no confirmo", "chat")
+                let response = if audit_err.len() > 0 {
+                    "Vale, no abri nada. (aviso: no pude registrar auditoria: ${audit_err})"
+                } else {
+                    "Vale, no abri nada."
+                }
                 return Reply {
-                    text: "Vale, no abri nada.",
+                    text: response,
                     expert: "acciones",
                     intent: "lanzar",
                     is_command: false,
@@ -379,9 +406,15 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                     let res = nerivia.launcher.launch(app)
                     match res {
                         .Ok(pid) => {
-                            let response = "Listo, abri ${app.label} (pid ${pid})."
+                            let audit_err = s.audit_event("abrir_app", app.id.clone(), "ok", "pid ${pid}", "chat")
+                            let base = "Listo, abri ${app.label} (pid ${pid})."
+                            let response = if audit_err.len() > 0 {
+                                "${base} (aviso: no pude registrar auditoria: ${audit_err})"
+                            } else {
+                                base
+                            }
                             record(mut s, "tu", clean, "")
-                            record(mut s, "nerivia", response, "acciones")
+                            record(mut s, "nerivia", response.clone(), "acciones")
                             return Reply {
                                 text: response,
                                 expert: "acciones",
@@ -390,8 +423,15 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                             }
                         }
                         .Err(e) => {
+                            let audit_err = s.audit_event("abrir_app", app.id.clone(), "error", e.clone(), "chat")
+                            let base = "No pude abrir ${app.label}: ${e}"
+                            let response = if audit_err.len() > 0 {
+                                "${base} (aviso: no pude registrar auditoria: ${audit_err})"
+                            } else {
+                                base
+                            }
                             return Reply {
-                                text: "No pude abrir ${app.label}: ${e}",
+                                text: response,
                                 expert: "acciones",
                                 intent: "lanzar",
                                 is_command: false,
@@ -445,6 +485,12 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                     .Err(e) => if err.len() == 0 { err = e },
                 }
             }
+            if s.audit is .Some(astore) {
+                match astore.wipe() {
+                    .Ok(_) => (),
+                    .Err(e) => if err.len() == 0 { err = e },
+                }
+            }
             if err.len() > 0 {
                 return Reply {
                     text: "No pude borrar todo: ${err}",
@@ -453,7 +499,7 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                     is_command: false,
                 }
             }
-            let response = "Listo. Borre memoria, conocimiento, perfil y ordenes."
+            let response = "Listo. Borre memoria, conocimiento, perfil, ordenes y auditoria."
             record(mut s, "tu", clean, "")
             record(mut s, "nerivia", response.clone(), "sistema")
             return Reply {
@@ -1047,10 +1093,15 @@ test "olvidar todo pide confirmacion, borra archivos y limpia la RAM" {
         assert know.ensure().is_ok()
         let prof = nerivia.profile.Store.at("${tmp.path()}/profile.json")
         assert prof.ensure().is_ok()
+        let audit = nerivia.audit.Store.at("${tmp.path()}/audit.jsonl")
+        assert audit.ensure().is_ok()
+        let _ = audit.record("2027-01-01T10:00:00-03:00", "abrir_app", "firefox", "denegada", "usuario no confirmo", "chat")
+        assert audit.load().len() == 1
         let s = Session.new()
         s.connect(mem)
         s.connect_knowledge(know)
         s.connect_profile(prof)
+        s.connect_audit(audit)
         let _ = s.send("Abre Firefox, por favor")
         let _ = s.send("Abre el visual")
         let _ = s.send("Firefox")
@@ -1065,11 +1116,12 @@ test "olvidar todo pide confirmacion, borra archivos y limpia la RAM" {
         // Antes de confirmar no se borra nada.
         assert mem.effective().len() > 0
         let r2 = s.send("si")
-        assert r2.text == "Listo. Borre memoria, conocimiento, perfil y ordenes."
+        assert r2.text == "Listo. Borre memoria, conocimiento, perfil, ordenes y auditoria."
         assert s.pending_kind == ""
         assert mem.effective().len() == 0
         assert know.effective().len() == 0
         assert prof.load().aliases.len() == 0
+        assert audit.load().len() == 0
         assert s.nucleo.memory.episodes.len() == 0
         assert s.nucleo.notes.len() == 0
         assert s.nucleo.turns == 0
@@ -1250,30 +1302,48 @@ test "lanzador pide confirmacion explicita y respeta no y crisis" {
         let app = nerivia.launcher.App { id: "firefox", bin: "/bin/true", label: "Firefox de prueba", aliases: Vec.new<str>() }
         app.aliases.push("navegador")
         assert apps.add_app(app).is_ok()
+        let audit = nerivia.audit.Store.at("${tmp.path()}/audit.jsonl")
+        assert audit.ensure().is_ok()
         let s = Session.new()
         s.connect(mem)
         s.connect_launcher(apps)
+        s.connect_audit(audit)
         let r1 = s.send("Abre Firefox, por favor")
         assert r1.expert == "acciones"
         assert r1.text.contains("¿Confirmas?")
         assert s.pending_kind == "lanzar"
+        assert audit.load().len() == 0
         let r2 = s.send("no")
         assert r2.text == "Vale, no abri nada."
         assert s.pending_kind == ""
+        let after_no = audit.load()
+        assert after_no.len() == 1
+        let denied = after_no.get_cloned(0) ?? nerivia.audit.Entry { id: "", ts: "", accion: "", estado: "", origen: "" }
+        assert denied.estado == "denegada"
+        assert denied.app == "firefox"
         let _ = s.send("Abre Firefox")
         let r3 = s.send("si")
         assert r3.expert == "acciones"
         assert r3.text.starts_with("Listo, abri Firefox de prueba (pid ")
         assert apps.find("navegador").is_some()
-        // En una sesion nueva, la crisis cancela el lanzamiento pendiente.
+        let after_yes = audit.load()
+        assert after_yes.len() == 2
+        let ok = after_yes.get_cloned(1) ?? nerivia.audit.Entry { id: "", ts: "", accion: "", estado: "", origen: "" }
+        assert ok.estado == "ok"
+        assert ok.origen == "chat"
+        assert ok.detalle.starts_with("pid ")
+        // En una sesion nueva, la crisis cancela el lanzamiento pendiente y
+        // no deja rastro en la auditoria.
         let s2 = Session.new()
         s2.connect(mem)
         s2.connect_launcher(apps)
+        s2.connect_audit(audit)
         let _ = s2.send("Abre Firefox")
         let rc = s2.send("Me quiero morir")
         assert rc.expert == "crisis"
         assert rc.text.contains("*4141")
         assert s2.pending_kind == ""
+        assert audit.load().len() == 2
         tmp.close()?
     }
 }

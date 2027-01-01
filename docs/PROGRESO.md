@@ -30,7 +30,7 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 95 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado, compactación explícita, poda determinista por antigüedad/baja importancia con `--confirmar` y búsqueda en disco con respaldo por similitud coseno; falta registro auditable de acciones. |
+| **Memoria y conocimiento** | 95 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl`, lanzador con lista cerrada en `apps.json` y registro auditable de acciones en `audit.jsonl`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado, compactación explícita, poda determinista por antigüedad/baja importancia con `--confirmar` y búsqueda en disco con respaldo por similitud coseno. |
 | **Voz + acciones seguras** | 40 % | 🟡 En curso | Capturar órdenes tras el wake, conectar el lanzador con la voz y puente con OpenCode. |
 | **Producto y publicación** | 35 % | 🟡 En curso | Config TOML, logs estables, activar CI y release v0.1 (servicio systemd de usuario ya está; el workflow queda como plantilla). |
 
@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **120 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **121 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -106,6 +106,11 @@ visual del avance; no es una métrica exacta.
       `nerivia apps listar|agregar|quitar|abrir --confirmar|ruta`.
       Documentado en [APPS.md](APPS.md). No resuelve `.desktop` ni está
       conectado a voz/OpenCode.
+- [x] **Registro auditable de acciones:** `src/audit.blood` con `audit.jsonl`
+      (modo 600, append-only) registra lanzamientos `ok`/`error` y negativas
+      `denegada` desde chat y CLI, sin guardar conversaciones ni crisis. CLI
+      `nerivia auditoria listar|buscar|ruta`; `olvidar --confirmar` también lo
+      vacía. Documentado en [AUDITORIA.md](AUDITORIA.md).
 - [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
       ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
       `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
@@ -211,8 +216,8 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** registro auditable de acciones y conectar el lanzador con voz.
-Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
+**Qué falta:** conectar el lanzador con voz y ampliar la auditoría cuando
+existan más acciones (OpenCode, etc.). Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
 sesión y poder borrarlo con confirmación.
@@ -229,7 +234,7 @@ sesión y poder borrarlo con confirmación.
 - [x] Memoria JSONL conectada al núcleo y al chat de CLI.
 - [x] Conocimiento enseñado con flujo «no sé → enséñame».
 - [x] Perfil local y alias de apps en `profile.json`.
-- [ ] Umbrales calibrados con corpus real, registro auditable y voz.
+- [ ] Umbrales calibrados con corpus real y voz; auditoría ampliable a nuevas acciones.
 
 ### Fase 2 · Memoria, conocimiento y conversación
 

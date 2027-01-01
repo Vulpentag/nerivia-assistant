@@ -48,7 +48,7 @@ borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación, repo público y servicio systemd de usuario (CI preparado, pendiente de scope `workflow`). | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL con poda explícita, conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`). | **Conectar el lanzador con voz, release v0.1 y búsqueda semántica sobre disco.** |
+| **Fase 0:** núcleo Blood, instalador, documentación, repo público y servicio systemd de usuario (CI preparado, pendiente de scope `workflow`). | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL con poda/búsqueda, conocimiento, alias, órdenes, lanzador con lista cerrada y auditoría de acciones). | **Conectar el lanzador con voz, release v0.1 (config TOML/logs) y ampliar auditoría a nuevas acciones.** |
 
 **Hoy, con honestidad:**
 
@@ -286,6 +286,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/PERFIL.md](docs/PERFIL.md) | Perfil local y alias de aplicaciones: `profile.json`, flujo en el chat y límites. |
 | [docs/ORDENES.md](docs/ORDENES.md) | Órdenes enseñadas: `orders.jsonl`, enseñanza explícita y límites. |
 | [docs/APPS.md](docs/APPS.md) | Lanzador de aplicaciones con lista cerrada (`apps.json`), confirmación y límites. |
+| [docs/AUDITORIA.md](docs/AUDITORIA.md) | Registro auditable de acciones externas (`audit.jsonl`). |
 | [docs/SERVICIO.md](docs/SERVICIO.md) | CI en GitHub y servicio systemd de usuario: instalación, logs y límites. |
 | [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |

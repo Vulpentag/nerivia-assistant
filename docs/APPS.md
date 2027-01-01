@@ -84,8 +84,9 @@ explícita de la persona, no un atajo del chat.
 - La confirmación es por turno de chat; no hay lista de confianza ni «recuerda
   que sí» permanente.
 - No está conectado al prototipo de voz ni a OpenCode.
-- `olvidar --confirmar` no borra `apps.json`: es configuración explícita del
-  usuario, no memoria aprendida.
+- Cada lanzamiento o negativa queda en `audit.jsonl` (ver
+  [AUDITORIA.md](AUDITORIA.md)); `olvidar --confirmar` borra esa auditoría,
+  pero no borra `apps.json` porque es configuración explícita del usuario.
 
 ## Pruebas
 

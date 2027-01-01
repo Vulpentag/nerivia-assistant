@@ -103,7 +103,7 @@ blood run -- chat "Abre el visual"
 lectura, incremento de confirmaciones, actualización, búsqueda normalizada,
 borrado y rechazo de perfil inválido. `src/chat.blood` cubre el flujo completo,
 la persistencia entre reinicios, la cancelación y la prioridad de crisis.
-`blood test` ejecuta todo junto (**120 pruebas**).
+`blood test` ejecuta todo junto (**121 pruebas**).
 
 ## Límites actuales
 

@@ -64,27 +64,30 @@ git log --oneline -1
 
 ## Estado al 1 de enero de 2027
 
-- `blood check` OK y `blood test` **120/120**.
-- Último bloque subido: búsqueda en disco con respaldo por similitud coseno
-  (`search_semantic` en memoria y notas del núcleo), sobre el servicio systemd
-  de usuario, la plantilla de CI, la poda determinista, las órdenes seguras y
-  el lanzador con lista cerrada (`apps.json`).
+- `blood check` OK y `blood test` **121/121**.
+- Último bloque subido: registro auditable de acciones (`src/audit.blood`,
+  `audit.jsonl`, CLI `nerivia auditoria`), sobre la búsqueda por similitud en
+  disco, el servicio systemd de usuario, la plantilla de CI, la poda
+  determinista, las órdenes seguras y el lanzador con lista cerrada
+  (`apps.json`).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
   `orders`, `launcher`, `nucleo`, `chat`, además de los previos de
   voz/wake/NLG/opencode/config.
 - La CLI conecta el chat a `memoria.jsonl`, `knowledge.jsonl`,
-  `profile.json`, `orders.jsonl` y `apps.json`; el flujo «no sé → enséñame»,
-  los alias y las órdenes funcionan entre procesos. El lanzador solo abre apps
-  de la lista cerrada y pide confirmación `sí/no`; no hay conexión del núcleo
-  con voz ni resolución de `.desktop`.
+  `profile.json`, `orders.jsonl`, `apps.json` y `audit.jsonl`; el flujo
+  «no sé → enséñame», los alias y las órdenes funcionan entre procesos. El
+  lanzador solo abre apps de la lista cerrada, pide confirmación `sí/no` y
+  registra el resultado en auditoría; no hay conexión del núcleo con voz ni
+  resolución de `.desktop`.
 
 ## Próximos pasos seguros, en orden
 
-1. **Registro auditable de acciones**, o release v0.1 (config TOML, logs
-   estables). El servicio systemd, el lanzador de apps, las órdenes, la poda
-   explícita, la compactación y la búsqueda por similitud ya existen; el CI está
-   preparado pero bloqueado por el scope `workflow` del token.
+1. **Release v0.1 (config TOML, logs estables)** o ampliar auditoría a
+   futuras acciones (OpenCode). El servicio systemd, el lanzador de apps, las
+   órdenes, la poda explícita, la compactación, la búsqueda por similitud y la
+   auditoría de acciones ya existen; el CI está preparado pero bloqueado por el
+   scope `workflow` del token.
 2. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por
    hardware/entorno. No presentar como probado lo que no se escuchó en vivo.

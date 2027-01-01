@@ -7,7 +7,7 @@
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
-(120 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
+(121 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
 `classifier.blood`, `router.blood`, `reflection.blood`, `memoria.blood`,
 `crisis.blood`,
 `nucleo.blood`; ver `docs/NUCLEO.md`), memoria JSONL persistente
@@ -81,10 +81,11 @@ flowchart LR
 1. Probar negativas de wake con voz real (silencio, ruido, música) y el dictado
    posterior al wake; el micrófono interno del portátil no funciona, usar
    audífonos con micrófono o entrada externa.
-2. Registro auditable de acciones, o release v0.1 (config TOML, logs
-   estables). La búsqueda por similitud coseno en disco ya existe, igual que el
-   servicio systemd de usuario y la plantilla de CI en `docs/ci-workflow.yml`
-   (bloqueada por el scope `workflow` del token de `gh`), igual que el flujo «no sé → enséñame», la corrección y el olvido
+2. Release v0.1 (config TOML, logs estables) o ampliar auditoría a futuras
+   acciones. La auditoría de acciones, la búsqueda por similitud coseno en
+   disco, el servicio systemd de usuario y la plantilla de CI en
+   `docs/ci-workflow.yml` (bloqueada por el scope `workflow` del token de `gh`)
+   ya existen, igual que el flujo «no sé → enséñame», la corrección y el olvido
    de hechos desde CLI/chat, los alias, las órdenes seguras, el lanzador de
    apps con lista cerrada, el olvido total, la compactación explícita y la poda
    determinista de memoria.

@@ -144,5 +144,5 @@ pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
 sesión. `src/memoria_disco.blood` cubre la compactación de episodios, la
 conservación de hechos, permisos `600` e ids únicos tras compactar. `blood test`
-ejecuta todo junto (**120 pruebas**), incluyendo `src/knowledge.blood`,
+ejecuta todo junto (**121 pruebas**), incluyendo `src/knowledge.blood`,
 `src/profile.blood` y los flujos de enseñanza y alias en `src/chat.blood`.

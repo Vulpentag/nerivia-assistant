@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 120/120; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 121/121; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -212,7 +212,8 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
   no existe integración con el daemon.
 - Núcleo probabilístico completo: hay prototipo en Blood de `features`,
   `classifier`, `router`, `memory` (RAM + JSONL en CLI con búsqueda por
-  similitud), `reflection`, `crisis`, `knowledge` para hechos enseñados ([NUCLEO.md](NUCLEO.md),
+  similitud), `reflection`, `crisis`, `knowledge` para hechos enseñados,
+  `audit` para registro de acciones ([NUCLEO.md](NUCLEO.md),
   [CONOCIMIENTO.md](CONOCIMIENTO.md)); faltan `learner`, `style`, `dialogue`,
   perfil, olvido y calibración.
 - Lanzador conectado a voz y entradas `.desktop`, puente con `opencode run` y

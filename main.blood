@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|podar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia ordenes listar|buscar|ensenar|ruta\n  nerivia apps listar|agregar|quitar|abrir|ruta\n  nerivia olvidar --confirmar\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|podar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia ordenes listar|buscar|ensenar|ruta\n  nerivia apps listar|agregar|quitar|abrir|ruta\n  nerivia auditoria listar|buscar|ruta\n  nerivia olvidar --confirmar\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -626,18 +626,58 @@ fn run_apps(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Proce
             }
             i += 1
         }
+        let audit = nerivia.audit.Store.default_store()
+        let _ = audit.ensure()
         if !confirmed {
             std.sys.Stdio.eprintln("uso: nerivia apps abrir <id> --confirmar")
         } else if store.find(id) is .Some(app) {
             match nerivia.launcher.launch(app.clone()) {
-                .Ok(pid) => std.sys.Stdio.write_out("Listo, abri ${app.label} (pid ${pid}).\n")?,
-                .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+                .Ok(pid) => {
+                    let _ = audit.record(now_iso(), "abrir_app", app.id.clone(), "ok", "pid ${pid}", "cli")
+                    std.sys.Stdio.write_out("Listo, abri ${app.label} (pid ${pid}).\n")?
+                },
+                .Err(e) => {
+                    let _ = audit.record(now_iso(), "abrir_app", app.id.clone(), "error", e.clone(), "cli")
+                    std.sys.Stdio.eprintln("error: ${e}")
+                },
             }
         } else {
             std.sys.Stdio.eprintln("no existe la aplicacion: ${nerivia.intents.normalize(id)}")
         }
     } else {
         std.sys.Stdio.eprintln("uso: nerivia apps listar|agregar <id> <binario> [alias...]|quitar <id>|abrir <id> --confirmar|ruta")
+    }
+}
+
+fn run_auditoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let sub = args.get_cloned(1) ?? ""
+    let store = nerivia.audit.Store.default_store()
+    let ensured = store.ensure()
+    if ensured.is_err() {
+        let msg = match ensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("error: ${msg}")
+        return
+    }
+    if sub == "ruta" {
+        std.sys.Stdio.write_out("${store.path}\n")?
+    } else if sub == "listar" {
+        let entries = store.load()
+        for e in entries.view_of() {
+            std.sys.Stdio.write_out("${e.id}  ${e.ts}  ${e.estado}  ${e.accion}  ${e.app}  ${e.origen}  ${e.detalle}\n")?
+        }
+        std.sys.Stdio.write_out("${entries.len()} registro(s) de auditoria\n")?
+    } else if sub == "buscar" {
+        let query = join_from(args, 2)
+        let hits = nerivia.audit.search(store.load(), query)
+        for e in hits.view_of() {
+            std.sys.Stdio.write_out("${e.id}  ${e.ts}  ${e.estado}  ${e.accion}  ${e.app}  ${e.origen}  ${e.detalle}\n")?
+        }
+        std.sys.Stdio.write_out("${hits.len()} resultado(s)\n")?
+    } else {
+        std.sys.Stdio.eprintln("uso: nerivia auditoria listar|buscar \"<texto>\"|ruta")
     }
 }
 
@@ -651,13 +691,14 @@ fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.St
         i += 1
     }
     if !confirmed {
-        std.sys.Stdio.write_out("Esto borra memoria, conocimiento, perfil y ordenes de forma permanente.\nEjecuta: nerivia olvidar --confirmar\n")?
+        std.sys.Stdio.write_out("Esto borra memoria, conocimiento, perfil, ordenes y auditoria de forma permanente.\nEjecuta: nerivia olvidar --confirmar\n")?
         return
     }
     let mem = open_memory_store()
     let know = nerivia.knowledge.Store.default_store()
     let prof = nerivia.profile.Store.default_store()
     let ords = nerivia.orders.Store.default_store()
+    let audit = nerivia.audit.Store.default_store()
     let err = ""
     match mem.wipe() {
         .Ok(_) => (),
@@ -675,10 +716,14 @@ fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.St
         .Ok(_) => (),
         .Err(e) => if err.len() == 0 { err = e },
     }
+    match audit.wipe() {
+        .Ok(_) => (),
+        .Err(e) => if err.len() == 0 { err = e },
+    }
     if err.len() > 0 {
         std.sys.Stdio.eprintln("error: ${err}")
     } else {
-        std.sys.Stdio.write_out("Listo. Borre memoria, conocimiento, perfil y ordenes.\n")?
+        std.sys.Stdio.write_out("Listo. Borre memoria, conocimiento, perfil, ordenes y auditoria.\n")?
     }
 }
 
@@ -734,6 +779,16 @@ fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         std.sys.Stdio.eprintln("aviso: lista de apps no disponible: ${msg}")
     }
     s.connect_launcher(apps)
+    let audit = nerivia.audit.Store.default_store()
+    let auensured = audit.ensure()
+    if auensured.is_err() {
+        let msg = match auensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("aviso: auditoria no disponible: ${msg}")
+    }
+    s.connect_audit(audit)
     std.sys.Stdio.write_out("${nerivia.chat.WELCOME}\n")?
     let phrase = join_from(args, 1)
     if phrase.len() > 0 {
@@ -824,6 +879,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         run_ordenes(args)?
     } else if cmd == "apps" {
         run_apps(args)?
+    } else if cmd == "auditoria" {
+        run_auditoria(args)?
     } else if cmd == "olvidar" {
         run_olvidar(args)?
     } else if cmd == "config" {
