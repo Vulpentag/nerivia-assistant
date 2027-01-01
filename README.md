@@ -275,6 +275,22 @@ Detalle y criterio de terminado por tarea en
 Lo esencial, siempre: **local, sin LLM/GPU en el camino crítico, honesta,
 privada y sin shell dictado por voz**.
 
+## 🏷️ Versionado
+
+Nerivia usa **SemVer** (`MAJOR.MINOR.PATCH`). Mientras esté en `0.x.y` la
+API y el comportamiento pueden cambiar.
+
+```text
+v0.1.0          prototipo reproducible (Linux, wake + comandos básicos)
+v0.2.0-alpha.N  memoria/aprendizaje integrándose al núcleo
+v0.3.0-beta.N   funciones principales completas, foco en estabilidad
+v0.3.0-rc.N     candidato a release
+v1.0.0          contrato externo estable
+```
+
+> Aún no hay release publicada. Detalle y criterio por etapa en
+> [docs/VERSIONADO.md](docs/VERSIONADO.md).
+
 ## 📄 Licencia
 
 **MIT** — ver [LICENSE](LICENSE). Ideas y patrones adaptados en
