@@ -43,12 +43,12 @@ borrar.
 </p>
 
 <p align="center">
-  <img src="assets/svg/progress.svg" alt="Progreso del proyecto Nerivia (instantánea anterior; la tabla vigente está en docs/PROGRESO.md)" width="100%">
+  <img src="assets/svg/progress.svg" alt="Progreso del proyecto Nerivia por área (la tabla vigente está en docs/PROGRESO.md)" width="100%">
 </p>
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL, conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`). | **Poda automática por antigüedad, servicio y CI.** |
+| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL con poda explícita, conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`). | **Servicio systemd de usuario, CI y conexión del lanzador con voz.** |
 
 **Hoy, con honestidad:**
 
@@ -308,7 +308,7 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Corrección y olvido** — corrección/borrado append-only de conocimiento y borrado total confirmado de memoria, conocimiento y perfil.
 - [x] **Compactación explícita** — `memoria compactar <N>` y `conocimiento compactar` con `--confirmar`, atómicos y con permisos `600`.
 - [x] **Lanzador de apps con lista cerrada** — `apps.json` con binarios permitidos, sin shell y con confirmación explícita `sí/no` (ver [docs/APPS.md](docs/APPS.md)).
-- [ ] **Olvido automático por antigüedad** — poda por fecha/baja importancia y política de retención automática.
+- [x] **Poda por antigüedad y baja importancia** — `nerivia memoria podar` con política determinista, ensayo sin `--confirmar` y confirmación explícita; conserva hechos, correcciones y borrados.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

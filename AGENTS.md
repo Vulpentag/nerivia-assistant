@@ -31,7 +31,7 @@ de tocar código:
   de mí» pide confirmación y borra físicamente memoria, conocimiento y perfil.
 - No tocar `assets/svg/banner.svg`. No incluir equipo personal ni el proyecto
   Redmi 9A. La tabla de `docs/PROGRESO.md` es la fuente vigente; `progress.svg`
-  es una instantánea anterior.
+  es una instantánea que debe actualizarse cuando cambie la tabla.
 - Paleta y estética: crema `#F7F3E8`, tinta `#1F1D1B`, acento `#B5533C`; sin
   degradados, brillos, 3D, robots, cerebros ni ondas genéricas.
 - No añadir avisos nuevos evitables de `blood lint`; los avisos conocidos son
@@ -64,10 +64,11 @@ git log --oneline -1
 
 ## Estado al 1 de enero de 2027
 
-- `blood check` OK y `blood test` **117/117**.
-- Último bloque subido: órdenes seguras enseñadas (`orders.jsonl`,
-  «cuando te diga X, abre Y» / «continua») y lanzador de apps con lista
-  cerrada (`apps.json`, confirmación `sí/no`, sin shell).
+- `blood check` OK y `blood test` **118/118**.
+- Último bloque subido: poda determinista de memoria (`Store.prune`, CLI
+  `nerivia memoria podar` con ensayo y `--confirmar`), sobre los bloques de
+  órdenes seguras y lanzador de apps con lista cerrada (`apps.json`,
+  confirmación `sí/no`, sin shell).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
   `orders`, `launcher`, `nucleo`, `chat`, además de los previos de
@@ -80,8 +81,9 @@ git log --oneline -1
 
 ## Próximos pasos seguros, en orden
 
-1. **Olvido automático por antigüedad** (poda por fecha/baja importancia y
-   política de retención; la compactación explícita ya existe).
+1. **Producto**: servicio systemd de usuario y CI en GitHub, o búsqueda
+   semántica sobre disco/registro auditable; la poda explícita de memoria ya
+   existe (`nerivia memoria podar`) y no se borra nada en segundo plano.
 2. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por
    hardware/entorno. No presentar como probado lo que no se escuchó en vivo.

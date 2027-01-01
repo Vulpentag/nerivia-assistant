@@ -7,7 +7,7 @@
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
-(117 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
+(118 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
 `classifier.blood`, `router.blood`, `reflection.blood`, `memoria.blood`,
 `crisis.blood`,
 `nucleo.blood`; ver `docs/NUCLEO.md`), memoria JSONL persistente
@@ -81,10 +81,11 @@ flowchart LR
 1. Probar negativas de wake con voz real (silencio, ruido, música) y el dictado
    posterior al wake; el micrófono interno del portátil no funciona, usar
    audífonos con micrófono o entrada externa.
-2. Poda automática por antigüedad (el flujo «no sé → enséñame», la corrección
-   y el olvido de hechos desde CLI/chat, los alias, las órdenes seguras, el
-   lanzador de apps con lista cerrada, el olvido total y la compactación
-   explícita ya existen).
+2. Producto y calidad: servicio systemd de usuario, CI en GitHub, búsqueda
+   semántica sobre disco y registro auditable (el flujo «no sé → enséñame», la
+   corrección y el olvido de hechos desde CLI/chat, los alias, las órdenes
+   seguras, el lanzador de apps con lista cerrada, el olvido total, la
+   compactación explícita y la poda determinista de memoria ya existen).
 3. Clasificador, Thompson y hábitos, con tests.
 4. Voz y acciones.
 

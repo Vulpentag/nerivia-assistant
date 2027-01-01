@@ -103,10 +103,21 @@ solo muestra el aviso.
   en `orders.jsonl` ([ORDENES.md](ORDENES.md)); la lista cerrada de apps para
   lanzar vive en `apps.json` ([APPS.md](APPS.md)), que no es memoria aprendida
   y no se borra al olvidar.
-- El olvido por antigüedad es manual: `nerivia memoria compactar N --confirmar`
-  limita episodios; no hay disparo automático por fecha ni poda por baja
-  importancia, y las correcciones/borrados siguen siendo lógicos (tombstone)
-  hasta usar `olvidar --confirmar` (borrado físico total).
+- Hay dos mecanismos explícitos de olvido de episodios:
+  - `nerivia memoria compactar N --confirmar` conserva solo los últimos `N`
+    episodios.
+  - `nerivia memoria podar [--dias N] [--importancia-min X] [--max N]
+    [--confirmar]` aplica una política determinista: descarta episodios con
+    más de `N` días (90 por defecto) **y** `importancia < X` (0,5 por
+    defecto), y luego recorta los episodios más antiguos hasta `--max` (5000
+    por defecto). Sin `--confirmar` solo muestra cuántos se descartarían. Una
+    fecha inválida nunca se poda por antigüedad (se conserva). Conserva
+    siempre hechos, pesos, correcciones y borrados, y reescribe de forma
+    atómica con permisos `600`.
+- La poda no se ejecuta en segundo plano ni al iniciar el chat: borrar datos
+  exige un comando explícito del usuario. Las correcciones y borrados
+  individuales siguen siendo lógicos (tombstone) hasta usar
+  `olvidar --confirmar` (borrado físico total).
 - La recuperación desde disco es por subcadena/palabras, no semántica como en
   RAM; no hay todavía índice SQLite ni carga incremental en sesiones largas
   (los recuerdos se cargan al conectar).
@@ -128,5 +139,5 @@ pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
 sesión. `src/memoria_disco.blood` cubre la compactación de episodios, la
 conservación de hechos, permisos `600` e ids únicos tras compactar. `blood test`
-ejecuta todo junto (**117 pruebas**), incluyendo `src/knowledge.blood`,
+ejecuta todo junto (**118 pruebas**), incluyendo `src/knowledge.blood`,
 `src/profile.blood` y los flujos de enseñanza y alias en `src/chat.blood`.

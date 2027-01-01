@@ -277,6 +277,84 @@ pub fn Store.compact(s: Store, max_episodes: u64) -> Result<u64, str> needs { st
     }
 }
 
+/// Poda determinista por antiguedad/baja importancia y limite de episodios.
+/// Conserva siempre hechos, pesos, correcciones y borrados; solo descarta
+/// episodios anteriores a `max_age_days` con `importancia < min_importance`,
+/// y luego recorta los episodios mas antiguos hasta `max_episodes`. Con
+/// `apply = false` solo cuenta lo que se descartaria (ensayo). Si `apply` es
+/// true, reescribe el archivo de forma atomica manteniendo permisos 600.
+pub fn Store.prune(
+    s: Store,
+    now_ns: i64,
+    max_age_days: u64,
+    min_importance: f64,
+    max_episodes: u64,
+    apply: bool,
+) -> Result<u64, str> needs { std.sys.Fs } {
+    let records = s.load()
+    let drop = Vec.new<bool>()
+    for r in records.view_of() {
+        let mark = false
+        if r.tipo == "episodio" {
+            let days_eff: u64 = if max_age_days > 100000 { 100000 } else { max_age_days }
+            let max_age_ns: i64 = days_eff.to_i64() * 86_400_000_000_000i64
+            if now_ns > max_age_ns {
+                match try { std.time.parse_rfc3339(r.timestamp.clone())? } {
+                    .Ok(ts) => {
+                        let age = now_ns - ts.ns
+                        if age > max_age_ns && r.importancia < min_importance {
+                            mark = true
+                        }
+                    },
+                    .Err(_) => (),
+                }
+            }
+        }
+        drop.push(mark)
+    }
+    let kept_eps: u64 = 0
+    let i: u64 = 0
+    while i < records.len() {
+        if !drop[i] && records[i].tipo == "episodio" {
+            kept_eps += 1
+        }
+        i += 1
+    }
+    let excess: u64 = if kept_eps > max_episodes { kept_eps - max_episodes } else { 0 }
+    let removed_extra: u64 = 0
+    i = 0
+    while i < records.len() && removed_extra < excess {
+        if records[i].tipo == "episodio" && !drop[i] {
+            drop[i] = true
+            removed_extra += 1
+        }
+        i += 1
+    }
+    let dropped: u64 = 0
+    i = 0
+    while i < drop.len() {
+        if drop[i] {
+            dropped += 1
+        }
+        i += 1
+    }
+    if dropped == 0 || !apply {
+        return .Ok(dropped)
+    }
+    let body = ""
+    i = 0
+    while i < records.len() {
+        if !drop[i] {
+            body = "${body}${std.json.encode(records[i].clone())}\n"
+        }
+        i += 1
+    }
+    match try { write_private(s.path, body)? } {
+        .Ok(_) => .Ok(dropped),
+        .Err(e) => .Err("no se pudo podar la memoria: ${e}"),
+    }
+}
+
 /// Anexa un episodio (registro nuevo; Nerivia puede hacerlo automaticamente).
 pub fn Store.add_episode(
     s: Store,
@@ -574,6 +652,56 @@ test "compacta episodios viejos y conserva hechos, permisos e ids unicos" {
         assert next == "ep_004"
         assert s.compact(1).is_ok()
         assert s.load().len() == 2
+        tmp.close()?
+    }
+}
+
+test "poda por antiguedad e importancia conserva hechos y respeta el ensayo" {
+    provide { std.sys.Host } {
+        let now = std.time.parse_rfc3339("2027-04-01T00:00:00+00:00") ?? std.time.Timestamp { ns: 0 }
+        let now_ns = now.ns
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-memoria")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/memoria.jsonl")
+        assert s.ensure().is_ok()
+        let tags = Vec.new<str>()
+        let _ = s.add_episode("2026-01-01T10:00:00+00:00", "viejo bajo", "", "", 0.9, 0.2, tags.clone())
+        let _ = s.add_episode("2026-01-02T10:00:00+00:00", "viejo alto", "", "", 0.9, 4.0, tags.clone())
+        let _ = s.add_episode("2027-03-31T10:00:00+00:00", "reciente bajo", "", "", 0.9, 0.2, tags.clone())
+        let _ = s.add_fact("2025-01-01T10:00:00+00:00", "navegador", "firefox", "usuario_enseno", 0.99, tags.clone())
+        let preview = match s.prune(now_ns, 90, 0.5, 5000, false) {
+            .Ok(n) => n,
+            .Err(_) => 99,
+        }
+        assert preview == 1
+        assert s.load().len() == 4
+        let applied = match s.prune(now_ns, 90, 0.5, 5000, true) {
+            .Ok(n) => n,
+            .Err(_) => 99,
+        }
+        assert applied == 1
+        let recs = s.load()
+        assert recs.len() == 3
+        let has_fact = false
+        let has_recent = false
+        let has_old_high = false
+        for r in recs.view_of() {
+            if r.tipo == "hecho" { has_fact = true }
+            if r.texto == "reciente bajo" { has_recent = true }
+            if r.texto == "viejo alto" { has_old_high = true }
+        }
+        assert has_fact && has_recent && has_old_high
+        assert nerivia.memoria_disco.is_private(s.path)
+        // Limite de episodios: conserva los mas recientes.
+        let cap = match s.prune(now_ns, 365000, 0.5, 1, true) {
+            .Ok(n) => n,
+            .Err(_) => 99,
+        }
+        assert cap == 1
+        let after = s.effective()
+        assert after.len() == 2
         tmp.close()?
     }
 }

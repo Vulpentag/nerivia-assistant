@@ -2,7 +2,7 @@
 
 > **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 64 %
 >
-> El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
+> El gráfico `progress.svg` resume esta tabla (actualizado el 1 de enero de 2027); la tabla de abajo es la fuente vigente.
 
 Nerivia es un proyecto pequeño y vivo. Esta guía existe para que cualquier persona
 (o una IA) sepa en pocos minutos **qué ya está hecho, qué está en curso y qué sigue**,
@@ -30,9 +30,9 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 85 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado y compactación explícita de episodios/conocimiento; falta poda automática por antigüedad. |
-| **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
-| **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
+| **Memoria y conocimiento** | 90 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado, compactación explícita y poda determinista por antigüedad/baja importancia con `--confirmar`; faltan búsqueda semántica sobre disco y registro auditable. |
+| **Voz + acciones seguras** | 40 % | 🟡 En curso | Capturar órdenes tras el wake, conectar el lanzador con la voz y puente con OpenCode. |
+| **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, servicio systemd, CI y release v0.1. |
 
 ## ✅ Hecho y verificado
 
@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **117 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **118 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -65,8 +65,17 @@ visual del avance; no es una métrica exacta.
       `nerivia olvidar --confirmar` borra físicamente memoria, conocimiento y
       perfil. `nerivia memoria compactar <N> --confirmar` y
       `nerivia conocimiento compactar --confirmar` son compactaciones
-      explícitas atómicas con permisos `600`; sin poda automática por
-      antigüedad todavía.
+      explícitas atómicas con permisos `600`, y poda determinista por
+      antigüedad/baja importancia con confirmación explícita
+      (`nerivia memoria podar`).
+- [x] **Poda por antigüedad y baja importancia:** `Store.prune` en
+      `src/memoria_disco.blood` y CLI
+      `nerivia memoria podar [--dias N] [--importancia-min X] [--max N] [--confirmar]`.
+      Descarta solo episodios antiguos con baja importancia y recorta al
+      límite de episodios; conserva siempre hechos, pesos, correcciones y
+      borrados. Sin `--confirmar` es un ensayo; nunca borra fechas inválidas.
+      No corre en segundo plano: el usuario decide con un comando explícito.
+      Documentado en [MEMORIA.md](MEMORIA.md).
 - [x] **Órdenes seguras enseñadas:** `src/orders.blood` con `orders.jsonl`
       (modo 600), validación de intenciones (`abrir_app`, `continuar`),
       búsqueda exacta normalizada y CLI `nerivia ordenes`. En el chat,
@@ -187,8 +196,8 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** poda automática por antigüedad, búsqueda semántica sobre disco
-y registro auditable. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
+**Qué falta:** búsqueda semántica sobre disco, registro auditable y conectar
+el lanzador con voz. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
 sesión y poder borrarlo con confirmación.
@@ -205,8 +214,8 @@ sesión y poder borrarlo con confirmación.
 - [x] Memoria JSONL conectada al núcleo y al chat de CLI.
 - [x] Conocimiento enseñado con flujo «no sé → enséñame».
 - [x] Perfil local y alias de apps en `profile.json`.
-- [ ] Umbrales calibrados con corpus real, poda automática por antigüedad,
-      lanzador seguro de apps y voz.
+- [ ] Umbrales calibrados con corpus real, búsqueda semántica sobre disco,
+      registro auditable y voz.
 
 ### Fase 2 · Memoria, conocimiento y conversación
 

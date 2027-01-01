@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia ordenes listar|buscar|ensenar|ruta\n  nerivia apps listar|agregar|quitar|abrir|ruta\n  nerivia olvidar --confirmar\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|podar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia ordenes listar|buscar|ensenar|ruta\n  nerivia apps listar|agregar|quitar|abrir|ruta\n  nerivia olvidar --confirmar\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -318,12 +318,47 @@ fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pr
                 .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
             }
         }
+    } else if sub == "podar" {
+        let dias: u64 = 90
+        let imp_min: f64 = 0.5
+        let max_ep: u64 = 5000
+        let confirmed = false
+        let i: u64 = 2
+        while i < args.len() {
+            let a = args.get_cloned(i) ?? ""
+            if a == "--dias" && i + 1 < args.len() {
+                dias = std.text.parse_u64(args.get_cloned(i + 1) ?? "") ?? 90
+                i += 2
+            } else if a == "--importancia-min" && i + 1 < args.len() {
+                imp_min = std.num.parse_f64(args.get_cloned(i + 1) ?? "") ?? 0.5
+                i += 2
+            } else if a == "--max" && i + 1 < args.len() {
+                max_ep = std.text.parse_u64(args.get_cloned(i + 1) ?? "") ?? 5000
+                i += 2
+            } else if a == "--confirmar" {
+                confirmed = true
+                i += 1
+            } else {
+                i += 1
+            }
+        }
+        let stamp = std.time.parse_rfc3339(now_iso()) ?? std.time.Timestamp { ns: 0 }
+        match store.prune(stamp.ns, dias, imp_min, max_ep, confirmed) {
+            .Ok(n) => {
+                if confirmed {
+                    std.sys.Stdio.write_out("podado: ${n} episodio(s) descartado(s)\n")?
+                } else {
+                    std.sys.Stdio.write_out("Se descartarian ${n} episodio(s) (dias=${dias}, importancia_min=${imp_min}, max=${max_ep}).\nConserva hechos, correcciones y borrados. Ejecuta: nerivia memoria podar --dias ${dias} --importancia-min ${imp_min} --max ${max_ep} --confirmar\n")?
+                }
+            },
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
     } else if sub == "exportar" {
         if std.sys.Fs.exists(store.path) ?? false {
             std.sys.Stdio.write_out(std.sys.Fs.read_text(store.path) ?? "")?
         }
     } else {
-        std.sys.Stdio.eprintln("uso: nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar <max_episodios> --confirmar|exportar|ruta")
+        std.sys.Stdio.eprintln("uso: nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar <max_episodios> --confirmar|podar [--dias N] [--importancia-min X] [--max N] [--confirmar]|exportar|ruta")
     }
 }
 

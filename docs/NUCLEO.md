@@ -54,7 +54,7 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | **Total en módulos del núcleo** | | **53** |
 
 Con las pruebas que ya existían y las de memoria persistente, `blood test`
-suma **117 pruebas** en verde
+suma **118 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso

@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 117/117; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 118/118; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -163,7 +163,7 @@ recordar y adaptar, no para alucinar.
 | Documentación | `README.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
 | Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
 | Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/crisis.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; crisis portada; memoria RAM + JSONL en CLI |
-| Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; perfil separado en `profile.json`; compactación explícita de episodios; sin poda automática por antigüedad |
+| Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; perfil separado en `profile.json`; compactación y poda determinista por antigüedad/baja importancia con confirmación explícita |
 | Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat, corrección/borrado append-only desde CLI y borrado total confirmado; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 4 pruebas; solo hechos |
 | Perfil y alias | `src/profile.blood` + CLI `nerivia perfil`; `profile.json` permisos 600, flujo «¿Qué aplicación es?» en el chat; ver [PERFIL.md](PERFIL.md) | Prototipo verde; 2 pruebas; sin lanzador real de apps |
 | Órdenes enseñadas | `src/orders.blood` + CLI `nerivia ordenes`; `orders.jsonl` permisos 600, «cuando te diga X, abre Y|continúa»; ver [ORDENES.md](ORDENES.md) | Prototipo verde; solo `abrir_app`/`continuar` |
@@ -749,7 +749,8 @@ relevancia(frase, episodio) = coseno(vec(frase), vec(episodio))
   coseno en RAM y `src/memoria_disco.blood` persiste y consulta el JSONL; la
   CLI conecta ambos al núcleo y al chat. El perfil vive en `profile.json` y la
   compactación explícita (`memoria compactar`, `conocimiento compactar`) ya
-  existe; el olvido automático por antigüedad sigue pendiente. El conocimiento enseñado de hechos vive en
+  existe; la poda determinista por antigüedad/baja importancia se ejecuta con
+  `nerivia memoria podar --confirmar` y nunca en segundo plano. El conocimiento enseñado de hechos vive en
   `src/knowledge.blood` ([CONOCIMIENTO.md](CONOCIMIENTO.md)).
 - **Olvido:** límite de episodios (p. ej. 5 000), poda de baja importancia y
   más de 180 días, y comando explícito «olvida lo que sabes de mí» (con
