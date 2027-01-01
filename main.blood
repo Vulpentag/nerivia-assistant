@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -189,7 +189,7 @@ fn run_helper_tool(sub: str) needs { std.sys.Env, std.sys.Process, std.sys.Stdio
     }
 }
 
-pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
+pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
     let args = std.os.args()
     let cmd = args.get_cloned(0) ?? ""
     if cmd == "parse" {
@@ -204,6 +204,56 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.
                 }
             }
             .None => std.sys.Stdio.write_out("sin coincidencia\n")?,
+        }
+    } else if cmd == "config" {
+        let sub = args.get_cloned(1) ?? ""
+        if sub == "get" {
+            let key = args.get_cloned(2) ?? ""
+            let c = nerivia.config.load()
+            let output = ""
+            if key == "voice" {
+                output = c.voice
+            } else if key == "personality" {
+                output = c.personality
+            } else if key == "speed" {
+                output = "${c.speed}"
+            } else if key == "verify_model" || key == "verify-model" {
+                output = c.verify_model
+            } else {
+                output = "clave desconocido: ${key}"
+            }
+            std.sys.Stdio.write_out("${output}\n")?
+        } else if sub == "set" {
+            let key = args.get_cloned(2) ?? ""
+            let value = args.get_cloned(3) ?? ""
+            let c = nerivia.config.default_config()
+            let err = nerivia.config.apply_setting(mut c, key, value)
+            if err.len() > 0 {
+                std.sys.Stdio.eprintln("error: ${err}")
+            } else {
+                let p = nerivia.config.config_path()
+                nerivia.config.save(p, c) ?? ()
+                std.sys.Stdio.write_out("config actualizado OK\n")?
+            }
+        } else if sub == "show" {
+            let c = nerivia.config.load()
+            let json = nerivia.config.to_json(c)
+            std.sys.Stdio.write_out("${json}\n")?
+        } else {
+            std.sys.Stdio.write_out(usage())?
+        }
+    } else if cmd == "opencode" {
+        let prompt = join_from(args, 1)
+        let session = args.get_cloned(2) ?? ""
+        let plan = nerivia.opencode.plan(prompt, session)
+        let cmd = std.sys.command("opencode")
+        for a in plan.args {
+            std.sys.arg(mut cmd, a)
+        }
+        let out = std.sys.Process.run_status(cmd)?
+        std.sys.Stdio.write_out(out.stdout) ?? ()
+        if out.stderr.len() > 0 {
+            std.sys.Stdio.eprintln(out.stderr)
         }
     } else if cmd == "say" {
         let situation = args.get_cloned(1) ?? "generico"
