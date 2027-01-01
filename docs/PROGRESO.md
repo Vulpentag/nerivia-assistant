@@ -171,13 +171,18 @@ sesión y poder borrarlo con confirmación.
   multiplataforma.
 - **Android:** salto mayor (servicio en primer plano, permisos de micrófono,
   batería, sin PipeWire/systemd). Lo realista es un cliente aparte que
-  comparta protocolo/lógica con el núcleo, no el mismo daemon.
+  comparta protocolo/lógica con el núcleo, no el mismo daemon. Empaquetado
+  pensado para llegar a la mayoría de dispositivos (ARM64/ARMv7 y otras ABI
+  según haga falta, en APK/AAB).
 - **Android TV:** versión aparte para salón/TV, con control por voz y foco en
   acciones remotas; depende de que la base de Android exista.
 - **Ecosistema propio (opcional):** cuando Linux, Windows y Android tengan
   releases estables, explorar coordinación entre dispositivos en la misma red
   WiFi con autorización explícita en cada equipo. Sin nube y sin confianza
   implícita.
+- **Interfaz gráfica (GUI):** planificada para facilitar el chat con Neri y
+  la configuración (voz, personalidad, velocidad, verificador), sin reemplazar
+  la CLI. Se prioriza cuando haya releases estables.
 - **Condición:** primero Linux pre-alpha usable y la prueba de rendimiento
   de un mes; sin eso no se abre porte.
 
