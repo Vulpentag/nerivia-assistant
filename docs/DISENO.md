@@ -5,9 +5,9 @@
 | Documento | Diseño técnico y de producto (fuente de verdad de la conversación) |
 | Versión | 0.3 — 31 de diciembre de 2026 |
 | Estado | Fase 0 completada; prototipo Python y experimentos de voz/gestos en curso; fases 1–5 propuestas |
-| Código | `~/nerivia` (git local, sin publicar todavía) |
+| Código | `~/nerivia` · https://github.com/Vulpentag/nerivia-assistant |
 | Nombre | **Nerivia** (decidido, ver §4) |
-| Publicación | GitHub y código abierto más adelante (decisión del usuario) |
+| Publicación | Público en GitHub como `Vulpentag/nerivia-assistant` (1-1-2027), licencia MIT |
 
 > **Nota de transparencia.** Este documento está escrito para que una persona o
 > una IA puedan entender el proyecto y continuarlo sin reconstruir la
@@ -85,8 +85,8 @@ Objetivo de experiencia:
 - Parecerse a una IA sin serlo: efecto ELIZA, recuperación de memoria por
   similitud, router de especialistas, probabilidades y decodificación por
   puntuación. Sin GPU, sin LLM, sin entrenamiento pesado.
-- Ser open source (MIT) y publicarse en GitHub más adelante, aportando una
-  pieza útil al ecosistema Blood.
+- Ser open source (MIT) y estar publicada en GitHub, aportando una pieza útil
+  al ecosistema Blood.
 
 La idea nace de una frustración previa con asistentes locales basadas en IA:
 demasiado pesadas y frágiles para este equipo. Aquí el camino crítico es
@@ -169,7 +169,7 @@ recordar y adaptar, no para alucinar.
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
 | Nombre y rutas | Proyecto renombrado de Nara a Nerivia: paquete `nerivia`, namespace `nerivia`, repo `~/nerivia`, runtime `~/.local/share/nerivia` (31-12-2026) | Hecho |
-| Publicación | GitHub y código abierto decididos para más adelante; repo git local ya inicializado | Decidido |
+| Publicación | Repo público en GitHub `Vulpentag/nerivia-assistant` con licencia MIT, descripción, temas y README con portada (1-1-2027) | Hecho |
 
 ### 3.2 Medido en este equipo
 
@@ -211,8 +211,8 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 - Lanzador de apps, puente con `opencode run` y carga de configuración TOML.
 - Daemon/servicio systemd y bucle de voz continuo.
 - Pruebas con voz real, con ruido y con el micrófono interno.
-- Publicación en GitHub y CI. El usuario decidió que sea open source, pero la
-  publicación se hará más adelante; por ahora el repo es local y ya tiene git.
+- CI en GitHub (por ahora el repo es público pero sin flujo de integración
+  continua) y release v0.1.
 
 ---
 
@@ -248,13 +248,12 @@ gramática forzada de Vosk también devolvió «oye neri» para «Oye, abre el
 navegador» y «Oye, nada» (confianza alta). Por eso el wake **no puede ser
 solo Vosk**: se añade una verificación en dos etapas (§6.2) y, como solución
 final, un modelo propio de openWakeWord cuando haya datos. La voz real del
-usuario está aún sin probar.
+usuario ya se probó con el micrófono de audífonos.
 
-**Publicación:** el proyecto será open source en GitHub más adelante (decisión
-del usuario, 30-12-2026). No se publica todavía. Cuando se publique, comprobar
-que `nerivia-linux`, `nerivia-voice` u otro nombre de repo estén libres
-(`nerivia-voice` ya existe con 0 estrellas) y mantener «Nerivia» como nombre de la
-asistente.
+**Publicación:** el proyecto es open source (MIT) y está publicado en GitHub como
+`Vulpentag/nerivia-assistant` desde el 1-1-2027. El nombre del repo es
+distintivo (`nerivia-voice` ya existía con 0 estrellas) y «Nerivia» se mantiene
+como nombre de la asistente.
 
 ---
 
@@ -1372,8 +1371,8 @@ Criterio de licencias: el núcleo de Nerivia es MIT; Piper es GPL-3.0 y se usa
 como programa separado (no se enlaza, no se copia su código); las ideas de
 Tracery/HassIL se reescribieron y se atribuyen en `THIRD_PARTY_NOTICES.md`.
 Los modelos descargados tienen sus propias licencias; no se meten en el repo.
-La publicación en GitHub se hará más adelante (decisión del usuario); estas
-atribuciones ya quedan preparadas.
+La publicación en GitHub se hizo el 1-1-2027; estas atribuciones ya están
+incluidas en el repositorio.
 
 ---
 
@@ -1428,7 +1427,7 @@ de entorno pasaron a `NERIVIA_DATA`, `NERIVIA_VOICE` y
 | 2 | Memoria, conocimiento y conversación | `memory`, `knowledge`, `reflection`, `dialogue`, `learner`, `style`, persistencia JSON, flujo «no sé → enseñar», olvido | Alias y hechos aprendidos, «no sé» honesto, recuerdo real, recompensas cambian pesos, «olvida» funciona | Propuesta |
 | 3 | Voz y acciones | Helper Python, protocolo JSONL, wake en dos etapas, `actions`, lanzador apps, `opencode run`, `nerivia run` | Prueba real: «oye Neri, abre Firefox» y «oye Neri, abre OpenCode y escribe …», con voz real | Propuesta |
 | 4 | Producto | `config.toml`, CLI `memory`, servicio systemd, logs, afinado con voz real | Uso diario estable; arranque automático; sin regresiones | Propuesta |
-| 5 | Publicación open source (más adelante) | CI (`blood check/test/lint`), README final, ejemplos, release v0.1, entrada en `awesome-blood` | Repo público en GitHub con licencia/atribuciones y release | Propuesta; pospuesta por decisión del usuario |
+| 5 | Publicación open source | CI (`blood check/test/lint`), ejemplos, release v0.1, entrada en `awesome-blood` | CI verde, release v0.1 y entrada en `awesome-blood` | En parte: repo público con licencia, atribuciones, temas y README con portada; faltan CI y release |
 
 Orden recomendado dentro de la fase 1: `text` + `features` → tests → `classifier`
 → tests → `router` → integrar con `main.blood` (`nerivia parse --probs` o
@@ -1570,10 +1569,10 @@ por etapa.
 | D11 | OpenCode con `opencode run --format json --session`, sin `--auto` por defecto | Reutilizar sesión y controlar permisos | Vigente; validar en fase 3 |
 | D12 | Sin shell para lanzar apps; acciones en lista cerrada | Seguridad | Vigente |
 | D13 | Herramientas y modelos fuera del repo (`~/.local/share/nerivia`) | `blood check` rechaza symlinks y escanea el árbol; repo ligero | Vigente |
-| D14 | Licencia MIT para Nerivia; atribuciones separadas | Publicación open source futura | Vigente |
+| D14 | Licencia MIT para Nerivia; atribuciones separadas | Publicación open source en GitHub | Vigente |
 | D15 | Nombre definitivo: **Nerivia** (renombrado desde Nara el 31-12-2026) | Elegido por el usuario; «Nara» se cambió por «Nerivia»; «Eris» se descartó por sonar como «eres» y por colisiones | Vigente |
 | D16 | «No sé» explícito y aprendizaje por enseñanza | Requisito del usuario: decir cuando no sabe algo para que lo aprenda (hechos, alias, órdenes seguras) | Vigente; se implementa en fase 2 |
-| D17 | GitHub y código abierto más adelante; por ahora repo local sin publicar | Decisión del usuario (30-12-2026) | Vigente |
+| D17 | GitHub público como `Vulpentag/nerivia-assistant` (1-1-2027); antes repo local sin publicar | Decisión del usuario; publicación el 1-1-2027 | Vigente |
 | D18 | Modo música y modo gestual como experimento opcional, apagado por defecto y sin guardar imágenes | Idea del usuario; privacidad y bajo riesgo | Vigente (experimento) |
 | D19 | Empezar por dos aplausos sin cámara; añadir gesto solo si hay demasiadas falsas activaciones; comparar palma abierta vs «T» | Menor complejidad y privacidad; propuesta de Claude | Vigente (experimento) |
 | D20 | Grabar voz real (20 wake + 20 parecidas, silencio y música) antes de calibrar wake | El audio sintético ya no aporta; `tools/record_voice.py` | Vigente; pendiente de grabar |
@@ -1584,8 +1583,8 @@ por etapa.
 
 ### 20.1 Decisiones que necesita el usuario
 
-Resueltas: nombre **Nerivia** (D15), GitHub/open source más adelante (D17) y
-decir «no sé» para aprender (D16). Quedan:
+Resueltas: nombre **Nerivia** (D15), publicación en GitHub (D17) y decir «no sé»
+para aprender (D16). Quedan:
 
 1. **Charla reflexiva**: ¿activada por defecto cuando la frase no es una orden,
    o solo tras «charlemos»? Propuesta: por defecto si no hay evidencia de
@@ -1671,7 +1670,7 @@ decir «no sé» para aprender (D16). Quedan:
   una decisión aparte.
 - **Nombre anterior «Eris»**: se descartó por sonar como «eres» y por coincidir
   con proyectos existentes; no se reutilizó código de ellos.
-- **Publicación en GitHub**: decidida como open source, pero pospuesta; no forma
-  parte de las fases actuales.
+- **Publicación en GitHub**: ya publicada como `Vulpentag/nerivia-assistant`
+  (open source MIT); CI y release quedan pendientes.
 - **LLMs locales, modelos tipo B1/B2, Ollama, Whisper `small`**: descartados
   para el camino crítico por hardware y por diseño.

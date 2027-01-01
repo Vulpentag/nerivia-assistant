@@ -67,10 +67,9 @@ Proyectos que ya usaban nombres parecidos a Nerivia:
 - `kunsangg/eris-voice-assistant` (Python, 1 estrella).
 - `kolari/Nara2` (0 estrellas) y `eka0789/nerivia-voice` (0 estrellas).
 
-La publicacion en GitHub se hara mas adelante. Cuando llegue el momento,
-conviene usar un nombre de repo distintivo, por ejemplo `nerivia-linux` o
-`nerivia-voice`, manteniendo "Nerivia" como nombre de la asistente. Antes de publicar
-hay que comprobar que el nombre de repo este libre.
+El repositorio se publico en GitHub el 1-1-2027 como
+`Vulpentag/nerivia-assistant`, con "Nerivia" como nombre de la asistente. El
+nombre de repo es distintivo porque `nerivia-voice` ya existia con 0 estrellas.
 
 ## Ecosistema Blood
 
