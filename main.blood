@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia olvidar --confirmar\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia ordenes listar|buscar|ensenar|ruta\n  nerivia olvidar --confirmar\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -462,6 +462,61 @@ fn run_perfil(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pro
 }
 
 
+fn print_order_entry(e: nerivia.orders.Entry) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${e.id}  ${e.ts}  \"${e.phrase}\" -> ${e.intent} ${e.app}\n")?
+}
+
+fn run_ordenes(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let sub = args.get_cloned(1) ?? ""
+    let store = nerivia.orders.Store.default_store()
+    if sub == "ruta" {
+        std.sys.Stdio.write_out("${store.path}\n${store.schema_path}\n")?
+        return
+    }
+    let ensured = store.ensure()
+    if ensured.is_err() {
+        let msg = match ensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("error: ${msg}")
+        return
+    }
+    if sub == "listar" {
+        let items = store.load()
+        for e in items.view_of() {
+            print_order_entry(e.clone())?
+        }
+        std.sys.Stdio.write_out("${items.len()} orden(es) ensenada(s)\n")?
+    } else if sub == "buscar" {
+        let phrase = join_from(args, 2)
+        match nerivia.orders.lookup(store.load(), phrase) {
+            .Some(e) => print_order_entry(e)?,
+            .None => std.sys.Stdio.write_out("sin coincidencia\n")?,
+        }
+    } else if sub == "ensenar" {
+        let phrase = args.get_cloned(2) ?? ""
+        let action = join_from(args, 3)
+        let parsed = if nerivia.intents.normalize(action).starts_with("continuar") {
+            ("continuar", "")
+        } else if nerivia.intents.normalize(action).starts_with("abrir ") {
+            ("abrir_app", nerivia.intents.normalize(action)["abrir ".len()..nerivia.intents.normalize(action).len()].trim().clone())
+        } else {
+            ("", "")
+        }
+        if parsed.0.len() == 0 {
+            std.sys.Stdio.eprintln("uso: nerivia ordenes ensenar \"<frase>\" \"abrir <app>\"|\"continuar\"")
+        } else {
+            match store.teach(now_iso(), phrase, parsed.0, parsed.1) {
+                .Ok(id) => std.sys.Stdio.write_out("guardado ${id}\n")?,
+                .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+            }
+        }
+    } else {
+        std.sys.Stdio.eprintln("uso: nerivia ordenes listar|buscar \"<frase>\"|ensenar \"<frase>\" \"abrir <app>\"|\"continuar\"|ruta")
+    }
+}
+
 fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let confirmed = false
     let i: u64 = 1
@@ -472,12 +527,13 @@ fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.St
         i += 1
     }
     if !confirmed {
-        std.sys.Stdio.write_out("Esto borra memoria, conocimiento y perfil de forma permanente.\nEjecuta: nerivia olvidar --confirmar\n")?
+        std.sys.Stdio.write_out("Esto borra memoria, conocimiento, perfil y ordenes de forma permanente.\nEjecuta: nerivia olvidar --confirmar\n")?
         return
     }
     let mem = open_memory_store()
     let know = nerivia.knowledge.Store.default_store()
     let prof = nerivia.profile.Store.default_store()
+    let ords = nerivia.orders.Store.default_store()
     let err = ""
     match mem.wipe() {
         .Ok(_) => (),
@@ -491,10 +547,14 @@ fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.St
         .Ok(_) => (),
         .Err(e) => if err.len() == 0 { err = e },
     }
+    match ords.wipe() {
+        .Ok(_) => (),
+        .Err(e) => if err.len() == 0 { err = e },
+    }
     if err.len() > 0 {
         std.sys.Stdio.eprintln("error: ${err}")
     } else {
-        std.sys.Stdio.write_out("Listo. Borre memoria, conocimiento y perfil.\n")?
+        std.sys.Stdio.write_out("Listo. Borre memoria, conocimiento, perfil y ordenes.\n")?
     }
 }
 
@@ -530,6 +590,16 @@ fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         std.sys.Stdio.eprintln("aviso: perfil no disponible: ${msg}")
     }
     s.connect_profile(prof)
+    let ords = nerivia.orders.Store.default_store()
+    let oensured = ords.ensure()
+    if oensured.is_err() {
+        let msg = match oensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("aviso: ordenes no disponibles: ${msg}")
+    }
+    s.connect_orders(ords)
     std.sys.Stdio.write_out("${nerivia.chat.WELCOME}\n")?
     let phrase = join_from(args, 1)
     if phrase.len() > 0 {
@@ -616,6 +686,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         run_conocimiento(args)?
     } else if cmd == "perfil" {
         run_perfil(args)?
+    } else if cmd == "ordenes" {
+        run_ordenes(args)?
     } else if cmd == "olvidar" {
         run_olvidar(args)?
     } else if cmd == "config" {

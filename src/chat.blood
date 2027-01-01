@@ -26,6 +26,7 @@ pub struct Session {
     pub nucleo: nerivia.nucleo.Nucleo
     pub knowledge: Option<nerivia.knowledge.Store>
     pub profile: Option<nerivia.profile.Store>
+    pub orders: Option<nerivia.orders.Store>
     pub history: Vec<Message>
     pub next_ts: i64
     pub pending_question: str
@@ -39,6 +40,7 @@ pub fn Session.new() -> Session {
         nucleo: nerivia.nucleo.Nucleo.new(),
         knowledge: .None,
         profile: .None,
+        orders: .None,
         history: Vec.new<Message>(),
         next_ts: 1_700_000_000,
         pending_question: "",
@@ -62,6 +64,12 @@ pub fn Session.connect_knowledge(mut s: Session, store: nerivia.knowledge.Store)
 /// Conecta el perfil local (`profile.json`) para resolver alias de apps.
 pub fn Session.connect_profile(mut s: Session, store: nerivia.profile.Store) {
     s.profile = .Some(store.clone())
+}
+
+/// Conecta las ordenes ensenadas (`orders.jsonl`) y las carga en el nucleo.
+pub fn Session.connect_orders(mut s: Session, store: nerivia.orders.Store) needs { std.sys.Fs } {
+    s.orders = .Some(store.clone())
+    s.nucleo.connect_orders(store)
 }
 
 fn is_cancel(text: str) -> bool {
@@ -116,6 +124,81 @@ fn correction_answer(text: str) -> Option<str> {
 fn is_forget_that(text: str) -> bool {
     let t = nerivia.intents.normalize(text)
     t == "olvida eso" || t == "olvidalo" || t == "olvida ese hecho" || t == "borra eso" || t == "borralo" || t == "olvidate de eso"
+}
+
+/// Interpreta la respuesta a «¿Que deberia hacer?»: solo permite abrir una
+/// aplicacion (texto) o continuar. No acepta shell ni acciones arbitrarias.
+fn parse_order_action(text: str) -> Option<(str, str)> {
+    let t = nerivia.intents.normalize(text)
+    if t == "continuar" || t == "continua" || t == "seguir" || t == "sigue" {
+        return .Some(("continuar", ""))
+    }
+    if t.starts_with("abrir ") || t.starts_with("abre ") || t.starts_with("lanza ") {
+        let raw_words = t.split(" ")
+        let parts = Vec.new<str>()
+        for w in raw_words {
+            if w.len() > 0 {
+                parts.push(w.clone())
+            }
+        }
+        // Quitar articulo solo al inicio; conservar el resto como app.
+        let first = parts.get_cloned(1) ?? ""
+        let begin = if first == "el" || first == "la" || first == "los" || first == "las" || first == "un" || first == "una" || first == "mi" || first == "mis" { 2 } else { 1 }
+        if begin < parts.len() {
+            let app_parts = Vec.new<str>()
+            let k = begin
+            while k < parts.len() {
+                app_parts.push(parts.get_cloned(k) ?? "")
+                k += 1
+            }
+            let app = std.text.join(app_parts, " ")
+            if app.len() > 0 {
+                return .Some(("abrir_app", app))
+            }
+        }
+    }
+    .None
+}
+
+/// Reconoce «cuando te diga <frase>, abre <app>» o «cuando te diga <frase>,
+/// continua». Devuelve (frase, intencion, app). No acepta otras acciones.
+fn parse_order_rule(text: str) -> Option<(str, str, str)> {
+    let t = nerivia.intents.normalize(text)
+    let prefix = if t.starts_with("cuando te diga ") {
+        "cuando te diga "
+    } else if t.starts_with("cuando diga ") {
+        "cuando diga "
+    } else {
+        return .None
+    }
+    let rest = t[prefix.len()..t.len()].trim()
+    if rest.len() == 0 {
+        return .None
+    }
+    let idx = rest.find(" abre ") ?? u64.MAX
+    if idx != u64.MAX {
+        let phrase = rest[0..idx].trim()
+        let app_raw = rest[idx + " abre ".len()..rest.len()].trim()
+        let first = app_raw.split(" ").get_cloned(0) ?? ""
+        let start = if first == "el" || first == "la" || first == "los" || first == "las" || first == "un" || first == "una" || first == "mi" || first == "mis" {
+            app_raw.find(" ") ?? u64.MAX
+        } else {
+            u64.MAX
+        }
+        let app = if start == u64.MAX { app_raw } else { app_raw[start + 1..app_raw.len()].trim() }
+        if phrase.len() > 0 && app.len() > 0 {
+            return .Some((phrase.clone(), "abrir_app", app.clone()))
+        }
+        return .None
+    }
+    let cont_idx = rest.find(" continua") ?? u64.MAX
+    if cont_idx != u64.MAX {
+        let phrase = rest[0..cont_idx].trim()
+        if phrase.len() > 0 {
+            return .Some((phrase.clone(), "continuar", ""))
+        }
+    }
+    .None
 }
 
 fn is_smalltalk(text: str) -> bool {
@@ -250,13 +333,13 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
         s.pending_kind = "olvidar"
         s.pending_question = ""
         return Reply {
-            text: "Esto borrara memoria, conocimiento y perfil. ¿Confirmas? (si/no)",
+            text: "Esto borrara memoria, conocimiento, perfil y ordenes. ¿Confirmas? (si/no)",
             expert: "sistema",
             intent: "olvidar",
             is_command: false,
         }
     }
-    if s.pending_kind == "hecho" || s.pending_kind == "alias" || s.pending_kind == "olvidar" {
+    if s.pending_kind == "hecho" || s.pending_kind == "alias" || s.pending_kind == "orden" || s.pending_kind == "olvidar" {
         let kind = s.pending_kind.clone()
         let question = s.pending_question.clone()
         let crisis_now = s.nucleo.crisis.check(clean).is_some()
@@ -298,6 +381,12 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                     .Err(e) => err = e,
                 }
             }
+            if s.orders is .Some(ostore) {
+                match ostore.wipe() {
+                    .Ok(_) => (),
+                    .Err(e) => if err.len() == 0 { err = e },
+                }
+            }
             if err.len() > 0 {
                 return Reply {
                     text: "No pude borrar todo: ${err}",
@@ -306,13 +395,61 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                     is_command: false,
                 }
             }
-            let response = "Listo. Borre memoria, conocimiento y perfil."
+            let response = "Listo. Borre memoria, conocimiento, perfil y ordenes."
             record(mut s, "tu", clean, "")
             record(mut s, "nerivia", response.clone(), "sistema")
             return Reply {
                 text: response,
                 expert: "sistema",
                 intent: "olvidar",
+                is_command: false,
+            }
+        } else if kind == "orden" {
+            let parsed = parse_order_action(clean)
+            if parsed is .Some(act) {
+                if s.orders is .Some(ostore) {
+                    let res = ostore.teach(now_iso(), question, act.0.clone(), act.1.clone())
+                    match res {
+                        .Ok(_id) => {
+                            s.nucleo.learn_order(question.clone(), act.0.clone(), act.1.clone())
+                            let response = if act.0 == "continuar" {
+                                "Vale, lo recordare: cuando digas \"${nerivia.intents.normalize(question)}\" continuare."
+                            } else {
+                                "Vale, lo recordare: cuando digas \"${nerivia.intents.normalize(question)}\" abrire ${act.1}."
+                            }
+                            record(mut s, "tu", clean, "")
+                            record(mut s, "nerivia", response.clone(), "ordenes")
+                            return Reply {
+                                text: response,
+                                expert: "ordenes",
+                                intent: "ensenar",
+                                is_command: false,
+                            }
+                        }
+                        .Err(e) => {
+                            return Reply {
+                                text: "No pude guardar la orden: ${e}",
+                                expert: "sistema",
+                                intent: "",
+                                is_command: true,
+                            }
+                        }
+                    }
+                }
+                return Reply {
+                    text: "No tengo almacen de ordenes conectado.",
+                    expert: "sistema",
+                    intent: "",
+                    is_command: true,
+                }
+            }
+            // No se entendio la accion: se mantiene la espera para reintentar.
+            s.pending_kind = "orden"
+            s.pending_question = question.clone()
+            return Reply {
+                text: "No entendi. Di «abrir <aplicacion>» o «continuar».",
+                expert: "sistema",
+                intent: "orden",
                 is_command: false,
             }
         } else if kind == "alias" {
@@ -385,6 +522,31 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
     s.last_knowledge = ""
     let turno = s.nucleo.respond(clean, s.next_ts)
     s.next_ts += 60
+    // Ensenanza explicita de una orden segura: «cuando te diga X, abre Y» o
+    // «cuando te diga X, continua». La crisis ya tuvo prioridad en el nucleo.
+    if turno.expert != "crisis" && parse_order_rule(clean) is .Some(rule) && s.orders is .Some(ostore) {
+        let res = ostore.teach(now_iso(), rule.0.clone(), rule.1.clone(), rule.2.clone())
+        match res {
+            .Ok(_id) => {
+                s.nucleo.learn_order(rule.0.clone(), rule.1.clone(), rule.2.clone())
+                turno.response = if rule.1 == "continuar" {
+                    "Vale, lo recordare: cuando digas \"${rule.0}\" continuare."
+                } else {
+                    "Vale, lo recordare: cuando digas \"${rule.0}\" abrire ${rule.2}."
+                }
+                turno.expert = "ordenes"
+                turno.intent = "ensenar"
+                turno.template = if rule.1 == "continuar" { "continuar" } else { "abrir_app" }
+                turno.slot = rule.2.clone()
+                turno.needs_confirmation = false
+            }
+            .Err(e) => {
+                turno.response = "No pude guardar la orden: ${e}"
+                turno.expert = "sistema"
+                turno.needs_confirmation = false
+            }
+        }
+    }
     // Correccion o borrado de un hecho concreto que se acaba de responder.
     // La crisis ya fue detectada por el nucleo y tiene prioridad absoluta.
     if turno.expert != "crisis" && s.knowledge is .Some(kstore) {
@@ -466,6 +628,14 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                 }
             }
         }
+    }
+    // Ordenes ensenadas: si el nucleo no entendio una orden, se ofrece
+    // ensenarla la proxima vez mapeandola a abrir una app o continuar.
+    if turno.expert != "crisis" && turno.response == "No entendi la orden. ¿Puedes repetirla." && s.orders is .Some(_) && s.pending_kind.len() == 0 {
+        turno.response = "No conozco esa orden. ¿Que deberia hacer? Di «abrir <aplicacion>» o «continuar»."
+        turno.needs_confirmation = false
+        s.pending_question = clean.clone()
+        s.pending_kind = "orden"
     }
     let response = turno.response.clone()
     let expert = turno.expert.clone()
@@ -822,7 +992,7 @@ test "olvidar todo pide confirmacion, borra archivos y limpia la RAM" {
         // Antes de confirmar no se borra nada.
         assert mem.effective().len() > 0
         let r2 = s.send("si")
-        assert r2.text == "Listo. Borre memoria, conocimiento y perfil."
+        assert r2.text == "Listo. Borre memoria, conocimiento, perfil y ordenes."
         assert s.pending_kind == ""
         assert mem.effective().len() == 0
         assert know.effective().len() == 0
@@ -931,6 +1101,65 @@ test "una crisis no usa la correccion ni el olvido de un hecho reciente" {
         assert r.text.contains("*4141")
         assert know.effective().len() == 1
         assert s.last_knowledge == ""
+        tmp.close()?
+    }
+}
+
+test "ensena una orden segura, la resuelve y persiste entre reinicios" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let ord = nerivia.orders.Store.at("${tmp.path()}/orders.jsonl")
+        assert ord.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_orders(ord)
+        let r1 = s.send("Cuando te diga pon música, abre Spotify")
+        assert r1.expert == "ordenes"
+        assert r1.text == "Vale, lo recordare: cuando digas \"pon musica\" abrire spotify."
+        assert ord.load().len() == 1
+        let r2 = s.send("Pon música")
+        assert r2.expert == "orden"
+        assert r2.text == "Vale, abriendo spotify."
+        let rc = s.send("Cuando te diga dale, continúa")
+        assert rc.expert == "ordenes"
+        assert rc.text == "Vale, lo recordare: cuando digas \"dale\" continuare."
+        let rd = s.send("Dale")
+        assert rd.text == "Vale, continuaria con la ultima tarea."
+        // Regla invalida no guarda nada.
+        let rbad = s.send("Cuando te diga algo, ejecuta rm -rf /")
+        assert rbad.expert != "ordenes"
+        assert ord.load().len() == 2
+        let s2 = Session.new()
+        s2.connect(mem)
+        s2.connect_orders(ord)
+        let r4 = s2.send("PON MÚSICA")
+        assert r4.text == "Vale, abriendo spotify."
+        tmp.close()?
+    }
+}
+
+test "una frase de crisis no ensena orden ni toca el archivo" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let ord = nerivia.orders.Store.at("${tmp.path()}/orders.jsonl")
+        assert ord.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_orders(ord)
+        let r = s.send("Cuando te diga me quiero morir, abre algo")
+        assert r.expert == "crisis"
+        assert r.text.contains("*4141")
+        assert ord.load().len() == 0
         tmp.close()?
     }
 }

@@ -103,7 +103,7 @@ blood run -- chat "Abre el visual"
 lectura, incremento de confirmaciones, actualización, búsqueda normalizada,
 borrado y rechazo de perfil inválido. `src/chat.blood` cubre el flujo completo,
 la persistencia entre reinicios, la cancelación y la prioridad de crisis.
-`blood test` ejecuta todo junto (**110 pruebas**).
+`blood test` ejecuta todo junto (**114 pruebas**).
 
 ## Límites actuales
 
@@ -118,7 +118,7 @@ la persistencia entre reinicios, la cancelación y la prioridad de crisis.
 - `preferences` y `sessions` están reservadas; no hay perfil de estilo,
   preferencias de tono ni sesiones de OpenCode.
 - «Olvida lo que sabes de mí» (chat o `nerivia olvidar --confirmar`) deja el
-  perfil vacío, sin alias; también se puede borrar un alias con
-  `perfil borrar` o el archivo completo a mano.
+  perfil vacío, sin alias (y también vacía `orders.jsonl`); también se puede
+  borrar un alias con `perfil borrar` o el archivo completo a mano.
 - La CLI `perfil` no imprime un resumen legible campo por campo: `mostrar`
   imprime el JSON y el número de alias.

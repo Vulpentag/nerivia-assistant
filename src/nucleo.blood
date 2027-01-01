@@ -31,6 +31,7 @@ pub struct Nucleo {
     pub crisis: nerivia.crisis.Guard
     pub notes: Vec<nerivia.memoria_disco.Registro>
     pub store: Option<nerivia.memoria_disco.Store>
+    pub orders: Vec<nerivia.orders.Entry>
     pub turns: u64
 }
 
@@ -72,6 +73,7 @@ pub fn Nucleo.new() -> Nucleo {
         crisis: nerivia.crisis.Guard.new(),
         notes: Vec.new<nerivia.memoria_disco.Registro>(),
         store: .None,
+        orders: Vec.new<nerivia.orders.Entry>(),
         turns: 0,
     }
 }
@@ -85,6 +87,34 @@ pub fn Nucleo.connect(mut n: Nucleo, store: nerivia.memoria_disco.Store) needs {
         n.notes.push(r.clone())
     }
     n.store = .Some(store.clone())
+}
+
+/// Carga las ordenes ensenadas por el usuario y las suma al clasificador
+/// Naive Bayes para que frases nuevas cuenten desde el primer turno.
+pub fn Nucleo.connect_orders(mut n: Nucleo, store: nerivia.orders.Store) needs { std.sys.Fs } {
+    n.orders = Vec.new<nerivia.orders.Entry>()
+    for e in store.load().view_of() {
+        n.orders.push(e.clone())
+        n.nb.observe(e.phrase, e.intent)
+    }
+}
+
+/// Aprende una orden nueva en linea (ademas de persistirla quien la llama).
+pub fn Nucleo.learn_order(mut n: Nucleo, phrase: str, intent: str, app: str) {
+    let pnorm = nerivia.intents.normalize(phrase)
+    let app_norm = nerivia.intents.normalize(app)
+    n.nb.observe(phrase, intent)
+    n.orders.push(nerivia.orders.Entry {
+        id: "",
+        phrase: phrase.trim().clone(),
+        phrase_norm: pnorm,
+        intent: intent.clone(),
+        app: app_norm,
+        source: "usuario",
+        ts: "",
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+    })
 }
 
 fn stopword(w: str) -> bool {
@@ -178,23 +208,30 @@ pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
         }
     }
     let pred = n.nb.predict(text)
+    let learned = nerivia.orders.lookup(n.orders, text)
     let engine = nerivia.intents.demo_engine()
     let matched = engine.match_text(text)
-    let template = match matched {
-        .Some(m) => m.intent.clone(),
-        .None => "",
+    let template = match learned {
+        .Some(o) => o.intent.clone(),
+        .None => match matched {
+            .Some(m) => m.intent.clone(),
+            .None => "",
+        },
     }
-    let slot = match matched {
-        .Some(m) => {
-            if m.slots.lookup("app") is .Some(a) {
-                a
-            } else if m.slots.lookup("prompt") is .Some(p) {
-                p
-            } else {
-                ""
+    let slot = match learned {
+        .Some(o) => o.app.clone(),
+        .None => match matched {
+            .Some(m) => {
+                if m.slots.lookup("app") is .Some(a) {
+                    a
+                } else if m.slots.lookup("prompt") is .Some(p) {
+                    p
+                } else {
+                    ""
+                }
             }
-        }
-        .None => "",
+            .None => "",
+        },
     }
     let ev = nerivia.router.evidence(text, template, pred.intent, pred.confidence, pred.margin)
     let dec = nerivia.router.decide(ev)
@@ -458,6 +495,36 @@ test "los turnos de crisis no se guardan en JSONL" {
         }
         assert saved == ""
         assert store.effective().len() == 0
+        tmp.close()?
+    }
+}
+
+test "una orden ensenada se resuelve sin plantilla y sobrevive a recarga" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-nucleo")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = nerivia.orders.Store.at("${tmp.path()}/orders.jsonl")
+        assert s.ensure().is_ok()
+        let id = match s.teach("2027-01-01T10:00:00-03:00", "Pon musica", "abrir_app", "Spotify") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert id == "o_001"
+        let n = Nucleo.new()
+        n.connect_orders(s)
+        let t = n.respond("Pon música", 1_700_000_000)
+        assert t.expert == "orden"
+        assert t.template == "abrir_app"
+        assert t.slot == "spotify"
+        assert t.response == "Vale, abriendo spotify."
+        let n2 = Nucleo.new()
+        let t2 = n2.respond("Pon música", 1_700_000_060)
+        assert t2.template != "abrir_app"
+        n2.learn_order("Pon música", "abrir_app", "Spotify")
+        let t3 = n2.respond("pon música", 1_700_000_120)
+        assert t3.response == "Vale, abriendo spotify."
         tmp.close()?
     }
 }

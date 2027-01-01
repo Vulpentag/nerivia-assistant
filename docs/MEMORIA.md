@@ -97,9 +97,10 @@ solo muestra el aviso.
 
 ## Límites actuales
 
-- El perfil (`profile.json`) y los alias de apps viven en un archivo aparte,
-  documentado en [PERFIL.md](PERFIL.md); el conocimiento enseñado de hechos
-  vive en `knowledge.jsonl` ([CONOCIMIENTO.md](CONOCIMIENTO.md)).
+- El perfil (`profile.json`) y los alias de apps viven en un archivo aparte
+  ([PERFIL.md](PERFIL.md)); el conocimiento enseñado de hechos vive en
+  `knowledge.jsonl` ([CONOCIMIENTO.md](CONOCIMIENTO.md)) y las órdenes seguras
+  en `orders.jsonl` ([ORDENES.md](ORDENES.md)).
 - El olvido por antigüedad es manual: `nerivia memoria compactar N --confirmar`
   limita episodios; no hay disparo automático por fecha ni poda por baja
   importancia, y las correcciones/borrados siguen siendo lógicos (tombstone)
@@ -125,5 +126,5 @@ pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
 sesión. `src/memoria_disco.blood` cubre la compactación de episodios, la
 conservación de hechos, permisos `600` e ids únicos tras compactar. `blood test`
-ejecuta todo junto (**110 pruebas**), incluyendo `src/knowledge.blood`,
+ejecuta todo junto (**114 pruebas**), incluyendo `src/knowledge.blood`,
 `src/profile.blood` y los flujos de enseñanza y alias en `src/chat.blood`.

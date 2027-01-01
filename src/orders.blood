@@ -1,0 +1,286 @@
+// Ordenes ensenadas por el usuario (JSONL local, append-only).
+//
+// `orders.jsonl` guarda frases nuevas que el usuario ensena para una orden
+// segura ya existente: abrir una aplicacion (texto) o continuar. No guarda
+// comandos de shell ni ejecuta nada: solo mapea frase -> intencion + destino.
+// Permisos 600 y escritura atomica, igual que memoria y conocimiento.
+namespace nerivia.orders
+
+pub const SCHEMA_FILE: str = "orders.schema.json"
+pub const DATA_FILE: str = "orders.jsonl"
+
+@derive(std.Json)
+pub struct Entry {
+    pub id: str
+    pub phrase: str
+    pub phrase_norm: str
+    pub intent: str
+    pub app: str = ""
+    pub source: str
+    pub ts: str
+    pub propietario: str = "usuario_local"
+    pub write_mode: str = "owner_only"
+}
+
+pub struct Store {
+    pub path: str
+    pub schema_path: str
+}
+
+pub fn schema_json() -> str {
+    r#"{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vulpentag/nerivia-assistant/orders.schema.json",
+  "title": "Ordenes ensenadas de Nerivia (JSONL)",
+  "description": "Una frase nueva por linea, mapeada a una intencion segura existente. Append-only.",
+  "type": "object",
+  "required": ["id", "phrase", "phrase_norm", "intent", "source", "ts", "propietario", "write_mode"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^o_[0-9]+$"},
+    "phrase": {"type": "string", "minLength": 1},
+    "phrase_norm": {"type": "string", "minLength": 1},
+    "intent": {"enum": ["abrir_app", "continuar"]},
+    "app": {"type": "string"},
+    "source": {"const": "usuario"},
+    "ts": {"type": "string", "format": "date-time"},
+    "propietario": {"const": "usuario_local"},
+    "write_mode": {"const": "owner_only"}
+  }
+}"#
+}
+
+pub fn Store.default_store() -> Store needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? "."
+    let base = std.sys.Env.var("XDG_DATA_HOME") ?? "${home}/.local/share"
+    let dir = "${base}/nerivia"
+    let path = std.sys.Env.var("NERIVIA_ORDENES") ?? "${dir}/${DATA_FILE}"
+    Store.at(path)
+}
+
+pub fn Store.at(path: str) -> Store {
+    let parent = std.path.parent(path) ?? "."
+    Store { path: path.clone(), schema_path: "${parent}/${SCHEMA_FILE}" }
+}
+
+fn write_private(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let f = std.sys.AtomicFile.create(path, 0o600)?
+    match try { f.write_all(std.bytes.of_str(text))? } {
+        .Ok(_) => f.commit()?,
+        .Err(e) => {
+            f.abort()
+            fail e
+        },
+    }
+}
+
+pub fn Store.ensure(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    let parent = std.path.parent(s.path) ?? "."
+    match try { std.sys.Fs.make_dir_all(parent)? } {
+        .Ok(_) => (),
+        .Err(e) => return .Err("no se pudo crear el directorio de ordenes: ${e}"),
+    }
+    match try { write_private(s.schema_path, schema_json())? } {
+        .Ok(_) => (),
+        .Err(e) => return .Err("no se pudo escribir ${SCHEMA_FILE}: ${e}"),
+    }
+    let existing = std.sys.Fs.exists(s.path) ?? false
+    let content = if existing { std.sys.Fs.read_text(s.path) ?? "" } else { "" }
+    match try { write_private(s.path, content)? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo preparar ${s.path}: ${e}"),
+    }
+}
+
+pub fn Store.wipe(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    match s.ensure() {
+        .Err(e) => return .Err(e),
+        .Ok(_) => (),
+    }
+    match try { write_private(s.path, "")? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo borrar ${s.path}: ${e}"),
+    }
+}
+
+pub fn validate(e: Entry) -> str {
+    if e.write_mode != "owner_only" {
+        return "write_mode debe ser owner_only"
+    }
+    if e.propietario != "usuario_local" {
+        return "propietario debe ser usuario_local"
+    }
+    if e.phrase.trim().len() == 0 || e.phrase_norm.trim().len() == 0 {
+        return "falta la frase"
+    }
+    if e.intent != "abrir_app" && e.intent != "continuar" {
+        return "intencion no permitida: ${e.intent}"
+    }
+    if e.intent == "abrir_app" && nerivia.intents.normalize(e.app).len() == 0 {
+        return "abrir_app requiere aplicacion"
+    }
+    if e.source != "usuario" {
+        return "source debe ser usuario"
+    }
+    if e.ts.trim().len() == 0 || !e.ts.contains("T") {
+        return "ts debe ser ISO-8601"
+    }
+    ""
+}
+
+fn parse_line(line: str) -> Option<Entry> {
+    let clean = line.trim()
+    if clean.len() == 0 {
+        return .None
+    }
+    match try { std.json.decode<Entry>(clean)? } {
+        .Ok(e) => .Some(e),
+        .Err(_) => .None,
+    }
+}
+
+pub fn Store.load(s: Store) -> Vec<Entry> needs { std.sys.Fs } {
+    let out = Vec.new<Entry>()
+    if !(std.sys.Fs.exists(s.path) ?? false) {
+        return out
+    }
+    let text = std.sys.Fs.read_text(s.path) ?? ""
+    for line in text.lines() {
+        if parse_line(line) is .Some(e) {
+            out.push(e)
+        }
+    }
+    out
+}
+
+fn pad3(n: u64) -> str {
+    if n < 10 { "00${n}" }
+    else if n < 100 { "0${n}" }
+    else { "${n}" }
+}
+
+fn next_id(entries: Vec<Entry>) -> str {
+    let max: u64 = 0
+    for e in entries.view_of() {
+        let parts = e.id.split("_")
+        if parts.len() == 2 {
+            let num = std.text.parse_u64(parts.get_cloned(1) ?? "") ?? 0
+            if num > max {
+                max = num
+            }
+        }
+    }
+    "o_${pad3(max + 1)}"
+}
+
+fn nueva_linea(s: Store, e: Entry) -> Result<(), str> needs { std.sys.Fs } {
+    let err = validate(e.clone())
+    if err.len() > 0 {
+        return .Err(err)
+    }
+    let prev = if std.sys.Fs.exists(s.path) ?? false { std.sys.Fs.read_text(s.path) ?? "" } else { "" }
+    let sep = if prev.len() > 0 && !prev.ends_with("\n") { "\n" } else { "" }
+    let line = std.json.encode(e)
+    match try { write_private(s.path, "${prev}${sep}${line}\n")? } {
+        .Ok(_) => .Ok(()),
+        .Err(e2) => .Err("no se pudo escribir la orden: ${e2}"),
+    }
+}
+
+/// Ensenia una frase nueva. Si ya existe normalizada con la misma intencion y
+/// app, devuelve su id sin duplicar; si difiere, devuelve error.
+pub fn Store.teach(s: Store, ts: str, phrase: str, intent: str, app: str) -> Result<str, str> needs { std.sys.Fs } {
+    let pnorm = nerivia.intents.normalize(phrase)
+    let app_norm = nerivia.intents.normalize(app)
+    if pnorm.len() == 0 {
+        return .Err("la frase esta vacia")
+    }
+    if intent != "abrir_app" && intent != "continuar" {
+        return .Err("intencion no permitida: ${intent}")
+    }
+    if intent == "abrir_app" && app_norm.len() == 0 {
+        return .Err("falta la aplicacion")
+    }
+    let entries = s.load()
+    for e in entries.view_of() {
+        if e.phrase_norm == pnorm {
+            let same_app = intent == "continuar" || e.app == app_norm
+            if e.intent == intent && same_app {
+                return .Ok(e.id.clone())
+            }
+            return .Err("ya hay una orden ensenada para esa frase")
+        }
+    }
+    let id = next_id(entries)
+    let e = Entry {
+        id: id.clone(),
+        phrase: phrase.trim().clone(),
+        phrase_norm: pnorm,
+        intent: intent.clone(),
+        app: app_norm,
+        source: "usuario",
+        ts: ts.clone(),
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+    }
+    match nueva_linea(s, e) {
+        .Ok(_) => .Ok(id),
+        .Err(err) => .Err(err),
+    }
+}
+
+/// Busca una orden ensenada por frase normalizada exacta.
+pub fn lookup(entries: Vec<Entry>, phrase: str) -> Option<Entry> {
+    let pnorm = nerivia.intents.normalize(phrase)
+    if pnorm.len() == 0 {
+        return .None
+    }
+    for e in entries.view_of() {
+        if e.phrase_norm == pnorm {
+            return .Some(e.clone())
+        }
+    }
+    .None
+}
+
+pub fn Store.find(s: Store, phrase: str) -> Option<Entry> needs { std.sys.Fs } {
+    lookup(s.load(), phrase)
+}
+
+test "guarda ordenes con permisos 600, valida y no duplica" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-ordenes")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/orders.jsonl")
+        assert s.ensure().is_ok()
+        assert nerivia.memoria_disco.is_private(s.path)
+        let id = match s.teach("2027-01-01T10:00:00-03:00", "Pon musica", "abrir_app", "Spotify") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert id == "o_001"
+        let same = match s.teach("2027-01-01T10:01:00-03:00", "pon música", "abrir_app", "spotify") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert same == "o_001"
+        assert s.load().len() == 1
+        assert s.teach("2027-01-01T10:02:00-03:00", "pon musica", "abrir_app", "vlc").is_err()
+        assert s.teach("2027-01-01T10:02:00-03:00", "pon musica", "shell", "rm").is_err()
+        assert s.teach("2027-01-01T10:02:00-03:00", "sigue", "abrir_app", "").is_err()
+        let found = s.find("PON MÚSICA") ?? Entry { id: "", phrase: "", phrase_norm: "", intent: "", source: "", ts: "" }
+        assert found.intent == "abrir_app"
+        assert found.app == "spotify"
+        let cont = match s.teach("2027-01-01T10:03:00-03:00", "dale", "continuar", "") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert cont == "o_002"
+        assert s.wipe().is_ok()
+        assert s.load().len() == 0
+        assert nerivia.memoria_disco.is_private(s.path)
+        tmp.close()?
+    }
+}

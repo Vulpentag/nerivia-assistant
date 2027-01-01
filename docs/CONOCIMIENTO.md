@@ -6,7 +6,8 @@
 > los hechos se pueden corregir y borrar con líneas nuevas append-only desde
 > la CLI o desde el chat («no es eso, es X» / «olvida eso» tras una respuesta
 > enseñada). La enseñanza de órdenes todavía no existe. Los alias de apps viven en `profile.json` ([PERFIL.md](PERFIL.md)).
-> La maqueta HTML no está conectada.
+> La maqueta HTML no está conectada. Las órdenes seguras se guardan aparte en
+> `orders.jsonl` ([ORDENES.md](ORDENES.md)).
 
 `knowledge.jsonl` es la memoria de conocimiento general de Nerivia: hechos que
 el usuario le enseñó cuando ella dijo que no sabía. No es un LLM ni una base de
@@ -136,7 +137,7 @@ corrección de respuesta y pregunta, borrado lógico, rechazo de ids inválidos,
 historial intacto y nueva enseñanza tras borrar. `src/chat.blood` cubre el
 flujo completo, la pregunta factual que cae en charla, las preguntas sociales,
 la cancelación, la prioridad de crisis durante una enseñanza pendiente y la
-recuperación del hecho. `blood test` ejecuta todo junto (**110 pruebas**).
+recuperación del hecho. `blood test` ejecuta todo junto (**114 pruebas**).
 
 ## Límites actuales
 

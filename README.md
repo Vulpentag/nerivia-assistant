@@ -48,7 +48,7 @@ borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL, conocimiento enseñado y alias en `profile.json`). | **Acciones seguras, lanzador de apps, servicio y CI.** |
+| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL, conocimiento enseñado, alias en `profile.json` y órdenes en `orders.jsonl`). | **Lanzador seguro de apps, servicio y CI.** |
 
 **Hoy, con honestidad:**
 
@@ -78,6 +78,9 @@ borrar.
   nombre desconocido, pregunta «¿Qué aplicación es?», guarda el alias con
   permisos `600` y lo resuelve en turnos posteriores. Aún no lanza apps reales
   (ver [docs/PERFIL.md](docs/PERFIL.md)).
+- 🗣️ **Órdenes enseñadas (`orders.jsonl`):** «Cuando te diga pon música, abre
+  Spotify» guarda la frase y la resuelve después; solo permite abrir una app o
+  continuar, sin shell ni ejecución real (ver [docs/ORDENES.md](docs/ORDENES.md)).
 - 💬 **Chat de terminal en Blood y maqueta gráfica:** `nerivia chat` mantiene
   historial, comandos locales, memoria JSONL y flujo de enseñanza;
   `prototipo/chat/index.html` valida la interfaz visual del chat sin red (ver
@@ -274,6 +277,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/MEMORIA.md](docs/MEMORIA.md) | Memoria JSONL append-only: formato, permisos 600, comandos y límites. |
 | [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md) | Conocimiento enseñado («no sé → enséñame»): formato, permisos 600, comandos y límites. |
 | [docs/PERFIL.md](docs/PERFIL.md) | Perfil local y alias de aplicaciones: `profile.json`, flujo en el chat y límites. |
+| [docs/ORDENES.md](docs/ORDENES.md) | Órdenes enseñadas: `orders.jsonl`, enseñanza explícita y límites. |
 | [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |

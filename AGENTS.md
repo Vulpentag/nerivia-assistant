@@ -62,9 +62,9 @@ git log --oneline -1
 
 ## Estado al 1 de enero de 2027
 
-- `blood check` OK y `blood test` **110/110**.
-- Último bloque subido: compactación explícita de memoria y conocimiento
-  (`memoria compactar`, `conocimiento compactar --confirmar`).
+- `blood check` OK y `blood test` **114/114**.
+- Último bloque subido: órdenes seguras enseñadas (`orders.jsonl`,
+  «cuando te diga X, abre Y» / «continua»).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
   `nucleo`, `chat`, además de los previos de voz/wake/NLG/opencode/config.
@@ -74,13 +74,11 @@ git log --oneline -1
 
 ## Próximos pasos seguros, en orden
 
-1. **Enseñanza de órdenes seguras** mapeando frases de ejemplo a intenciones
-   existentes, sin shell libre ni ejecución arbitraria.
-2. **Lanzador real de apps** con lista cerrada y sin shell; solo después de
+1. **Lanzador real de apps** con lista cerrada y sin shell; solo después de
    pruebas y confirmación.
-3. **Olvido automático por antigüedad** (poda por fecha/baja importancia y
+2. **Olvido automático por antigüedad** (poda por fecha/baja importancia y
    política de retención; la compactación explícita ya existe).
-4. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
+3. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por
    hardware/entorno. No presentar como probado lo que no se escuchó en vivo.
 

@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 61 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 62 %
 >
 > El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
@@ -30,7 +30,7 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 75 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado y alias en `profile.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado y compactación explícita de episodios/conocimiento; faltan enseñanza de órdenes y poda automática por antigüedad. |
+| **Memoria y conocimiento** | 80 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado y alias en `profile.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado y compactación explícita de episodios/conocimiento; faltan lanzador real de apps y poda automática por antigüedad. |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **110 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **114 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -67,6 +67,13 @@ visual del avance; no es una métrica exacta.
       `nerivia conocimiento compactar --confirmar` son compactaciones
       explícitas atómicas con permisos `600`; sin poda automática por
       antigüedad todavía.
+- [x] **Órdenes seguras enseñadas:** `src/orders.blood` con `orders.jsonl`
+      (modo 600), validación de intenciones (`abrir_app`, `continuar`),
+      búsqueda exacta normalizada y CLI `nerivia ordenes`. En el chat,
+      «Cuando te diga pon música, abre Spotify» guarda la orden y la frase se
+      resuelve en el mismo proceso o en otro; crisis y acciones no permitidas
+      no guardan nada. Documentado en [ORDENES.md](ORDENES.md). Sin lanzador
+      real de apps todavía.
 - [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
       ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
       `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
@@ -172,7 +179,7 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** enseñanza de órdenes seguras, poda automática por antigüedad,
+**Qué falta:** lanzador seguro de apps, poda automática por antigüedad,
 búsqueda semántica sobre disco y registro auditable. Decisiones abiertas en [DISENO.md](DISENO.md)
 (§19–§20).
 
@@ -192,7 +199,7 @@ sesión y poder borrarlo con confirmación.
 - [x] Conocimiento enseñado con flujo «no sé → enséñame».
 - [x] Perfil local y alias de apps en `profile.json`.
 - [ ] Umbrales calibrados con corpus real, poda automática por antigüedad,
-      enseñanza de órdenes seguras y voz.
+      lanzador seguro de apps y voz.
 
 ### Fase 2 · Memoria, conocimiento y conversación
 
