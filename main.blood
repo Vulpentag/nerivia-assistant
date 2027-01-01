@@ -1,7 +1,7 @@
 namespace nara
 
 fn usage() -> str {
-    "Uso:\n  nara parse \"<frase>\"\n  nara say <situacion> [app]\n  nara wake \"<texto>\"\n  nara run [--verify-model tiny|base|small] [--no-play]\n  nara mic\n"
+    "Uso:\n  nara parse \"<frase>\"\n  nara say <situacion> [app]\n  nara wake \"<texto>\"\n  nara run [--verify-model tiny|base|small] [--no-play]\n  nara mic\n  nara diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n"
 }
 
 fn demo_grammar() -> nara.nlg.Grammar {
@@ -167,6 +167,28 @@ fn run_voice() needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std
     std.sys.Stdio.write_out("Nara se detuvo.\n") ?? ()
 }
 
+fn run_helper_tool(sub: str) needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let home = std.sys.Env.var("HOME") ?? "."
+    let data = std.sys.Env.var("NARA_DATA") ?? "${home}/.local/share/nara"
+    let python = "${data}/venv/bin/python"
+    let script = std.sys.Env.var("NARA_VOICE_HELPER") ?? "tools/nara_voice.py"
+    let cmd = std.sys.command(python)
+    std.sys.arg(mut cmd, script)
+    std.sys.arg(mut cmd, sub)
+    if args.len() > 1 {
+        let extra_args = args.slice(1, args.len())
+        for extra in extra_args {
+            std.sys.arg(mut cmd, extra)
+        }
+    }
+    let out = std.sys.Process.run_status(cmd)?
+    std.sys.Stdio.write_out(out.stdout) ?? ()
+    if out.stderr.len() > 0 {
+        std.sys.Stdio.eprintln(out.stderr)
+    }
+}
+
 pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let args = std.os.args()
     let cmd = args.get_cloned(0) ?? ""
@@ -205,18 +227,9 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.
     } else if cmd == "run" {
         run_voice()?
     } else if cmd == "mic" {
-        let home = std.sys.Env.var("HOME") ?? "."
-        let data = std.sys.Env.var("NARA_DATA") ?? "${home}/.local/share/nara"
-        let python = "${data}/venv/bin/python"
-        let script = std.sys.Env.var("NARA_VOICE_HELPER") ?? "tools/nara_voice.py"
-        let mcmd = std.sys.command(python)
-        std.sys.arg(mut mcmd, script)
-        std.sys.arg(mut mcmd, "mic-check")
-        let out = std.sys.Process.run_status(mcmd)?
-        std.sys.Stdio.write_out(out.stdout)?
-        if out.stderr.len() > 0 {
-            std.sys.Stdio.eprintln(out.stderr)
-        }
+        run_helper_tool("mic-check")?
+    } else if cmd == "diagnose" {
+        run_helper_tool("diagnose")?
     } else {
         std.sys.Stdio.write_out(usage())?
     }

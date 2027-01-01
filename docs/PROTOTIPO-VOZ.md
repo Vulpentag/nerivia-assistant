@@ -31,7 +31,21 @@ blood run -- wake "Oye Nara"          # wake: oye nara / respuesta: ¿Sí? Dime.
 blood run -- wake "Oye nada"          # sin wake
 blood run -- mic                      # 3 s de micrófono: RMS y pico en dBFS
 blood run -- run                      # escuchar de verdad; di «Oye Nara»
+blood run -- diagnose                 # 6 s: niveles por bloque, Vosk y Whisper
 ```
+
+Si `run` no reconoce la voz, `diagnose` sirve para separar micrófono,
+reconocimiento y verificación:
+
+```sh
+# Habla durante los 6 s: primero silencio, luego «Oye Nara» y calla.
+blood run -- diagnose --seconds 6 --save /tmp/opencode/nara-voz/mi-voz.wav
+blood run -- diagnose --input-wav /tmp/opencode/nara-voz/mi-voz.wav
+blood run -- diagnose --seconds 6 --verify-model base
+```
+
+`--save` es opcional y guarda el WAV fuera del repositorio para repetir el
+diagnóstico sin volver a grabar; sin `--save` no se conserva el audio.
 
 `nara run` acepta opciones para el helper, por ejemplo:
 
@@ -108,11 +122,17 @@ para no oírse a sí mismo.
   `--verify-model base`.
 - Arranque en vivo del helper con micrófono real: `ready` sin errores; al
   terminar Blood no quedaron procesos `nara_voice.py` ni `pw-record` colgados.
+- `diagnose --input-wav` con el WAV sintético `es_ES-davefx-medium` («Oye
+  Nara»): RMS −17,9 dBFS, pico −0,2 dBFS; Vosk libre `hoy tiene era`; Vosk con
+  gramática `oye nara` (candidato sí); Whisper `tiny` `Oye Nara.` (confianza
+  0,53). El comando funciona de punta a punta; falta la grabación humana.
 
 ## Lo que falta
 
 - Probar con voz humana real: «Oye Nara», «Hola Nara», «Hey Nara» y frases
-  parecidas que no deben activar.
+  parecidas que no deben activar. Primero `blood run -- diagnose --seconds 6
+  --save /tmp/opencode/nara-voz/mi-voz.wav` para ver si suben los niveles, si
+  Vosk propone candidato y si Whisper transcribe la frase.
 - Ajustar umbrales/verificador con esas grabaciones y medir latencia real.
 - Capturar una orden después del wake (en este prototipo solo responde).
 - Integrar voz del dueño y la memoria cuando se cierren las decisiones del

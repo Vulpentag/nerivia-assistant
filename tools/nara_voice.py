@@ -13,6 +13,7 @@ Uso:
   python tools/nara_voice.py listen --input-wav prueba.wav --no-play
   python tools/nara_voice.py speak "Hola"
   python tools/nara_voice.py mic-check --seconds 3
+  python tools/nara_voice.py diagnose --seconds 6
 """
 from __future__ import annotations
 
@@ -310,6 +311,66 @@ def read_wav_16k(path: Path):
     return pcm.astype(np.int16, copy=False)
 
 
+def whisper_transcribe(model, audio) -> tuple[str, float]:
+    """Transcribe una ventana int16 con faster-whisper; devuelve texto y confianza heurística."""
+    import numpy as np
+
+    samples = audio.astype(np.float32) / 32768.0
+    segments, _info = model.transcribe(
+        samples,
+        language="es",
+        beam_size=1,
+        best_of=1,
+        condition_on_previous_text=False,
+        initial_prompt="Órdenes para Nara: oye Nara, hola Nara, hey Nara.",
+        hotwords="Nara",
+        vad_filter=False,
+    )
+    texts: list[str] = []
+    weighted = 0.0
+    weight_sum = 0.0
+    for seg in segments:
+        piece = seg.text.strip()
+        if piece:
+            texts.append(piece)
+        duration = max(0.1, float(seg.end - seg.start))
+        avg_logprob = max(-5.0, min(0.0, float(getattr(seg, "avg_logprob", -5.0))))
+        weighted += avg_logprob * duration
+        weight_sum += duration
+    text = " ".join(texts).strip()
+    confidence = math.exp(weighted / weight_sum) if weight_sum > 0 else 0.0
+    return text, confidence
+
+
+def vosk_transcribe(model, pcm, grammar: str | None = None) -> list[str]:
+    """Transcribe un array int16 con Vosk; devuelve las frases cerradas y la final."""
+    from vosk import KaldiRecognizer  # type: ignore
+
+    text = pcm.astype("<i2").tobytes()
+    if grammar is None:
+        recognizer = KaldiRecognizer(model, SAMPLE_RATE)
+    else:
+        recognizer = KaldiRecognizer(model, SAMPLE_RATE, grammar)
+    phrases: list[str] = []
+    for i in range(0, len(text), CHUNK_BYTES):
+        if recognizer.AcceptWaveform(text[i:i + CHUNK_BYTES]):
+            try:
+                result = json.loads(recognizer.Result())
+            except (json.JSONDecodeError, TypeError):
+                continue
+            piece = str(result.get("text", "")).strip()
+            if piece:
+                phrases.append(piece)
+    try:
+        result = json.loads(recognizer.FinalResult())
+    except (json.JSONDecodeError, TypeError):
+        result = {}
+    piece = str(result.get("text", "")).strip()
+    if piece:
+        phrases.append(piece)
+    return phrases
+
+
 class Listener:
     """Escucha, propone candidatos Vosk y verifica con Whisper."""
 
@@ -434,33 +495,7 @@ class Listener:
             self.capture.drain()
 
     def _verify(self, audio) -> tuple[str, float]:
-        import numpy as np
-
-        samples = audio.astype(np.float32) / 32768.0
-        segments, _info = self.whisper.transcribe(
-            samples,
-            language="es",
-            beam_size=1,
-            best_of=1,
-            condition_on_previous_text=False,
-            initial_prompt="Órdenes para Nara: oye Nara, hola Nara, hey Nara.",
-            hotwords="Nara",
-            vad_filter=False,
-        )
-        texts: list[str] = []
-        weighted = 0.0
-        weight_sum = 0.0
-        for seg in segments:
-            piece = seg.text.strip()
-            if piece:
-                texts.append(piece)
-            duration = max(0.1, float(seg.end - seg.start))
-            avg_logprob = max(-5.0, min(0.0, float(getattr(seg, "avg_logprob", -5.0))))
-            weighted += avg_logprob * duration
-            weight_sum += duration
-        text = " ".join(texts).strip()
-        confidence = math.exp(weighted / weight_sum) if weight_sum > 0 else 0.0
-        return text, confidence
+        return whisper_transcribe(self.whisper, audio)
 
     def _handle_command(self, msg: dict) -> bool:
         """Atiende una orden del núcleo. Devuelve False para terminar."""
@@ -640,6 +675,138 @@ def cmd_mic_check(args: argparse.Namespace) -> int:
             pass
 
 
+def _record_to_pcm(seconds: float, target: str | None, save: Path | None):
+    """Graba con pw-record y devuelve (pcm int16, ruta_temporal_o_final)."""
+    import numpy as np
+
+    if shutil.which("pw-record") is None:
+        raise RuntimeError("no se encontró pw-record (¿PipeWire está activo?)")
+    seconds = max(1.0, min(30.0, seconds))
+    samples = int(round(seconds * SAMPLE_RATE))
+    fd, tmp = tempfile.mkstemp(prefix="nara-diag-", suffix=".wav")
+    os.close(fd)
+    tmp_path = Path(tmp)
+    try:
+        cmd = [
+            "pw-record", "--rate", str(SAMPLE_RATE), "--channels", "1",
+            "--format", "s16", "--sample-count", str(samples),
+        ]
+        if target:
+            cmd.extend(["--target", target])
+        cmd.append(str(tmp_path))
+        print(f"Grabando {seconds:.1f} s... habla ahora (p. ej. «Oye Nara»).", flush=True)
+        try:
+            subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.PIPE, timeout=seconds + 10)
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError("pw-record tardó demasiado") from exc
+        if not tmp_path.is_file() or tmp_path.stat().st_size < 44:
+            raise RuntimeError("pw-record no escribió audio")
+        try:
+            with wave.open(str(tmp_path), "rb") as w:
+                frames = w.getnframes()
+                raw = w.readframes(frames)
+                rate = w.getframerate()
+                channels = w.getnchannels()
+                width = w.getsampwidth()
+        except wave.Error as exc:
+            raise RuntimeError(f"WAV inválido: {exc}") from exc
+        if frames < max(1, int(samples * 0.5)) or (rate, channels, width) != (
+                SAMPLE_RATE, CHANNELS, 2):
+            raise RuntimeError(
+                f"WAV inesperado ({frames} frames, {rate} Hz, {channels} canales, "
+                f"{width * 8} bits)")
+        pcm = np.frombuffer(raw, dtype="<i2").astype(np.int16, copy=True)
+        if save is not None:
+            save = save.expanduser()
+            save.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(tmp_path, save)
+            return pcm, save
+        return pcm, None
+    finally:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+
+
+def cmd_diagnose(args: argparse.Namespace) -> int:
+    import numpy as np
+
+    if args.input_wav is not None:
+        path = args.input_wav.expanduser()
+        if not path.is_file():
+            print(f"error: no existe {path}", file=sys.stderr)
+            return 1
+        try:
+            pcm = read_wav_16k(path)
+        except RuntimeError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        saved = None
+        print(f"Audio de prueba: {path}", flush=True)
+    else:
+        try:
+            pcm, saved = _record_to_pcm(args.seconds, args.target, args.save)
+        except RuntimeError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    if saved is not None:
+        print(f"Audio guardado en: {saved}")
+    if len(pcm) == 0:
+        print("error: audio vacío", file=sys.stderr)
+        return 1
+    samples = pcm.astype(np.float32) / 32768.0
+    rms = float(np.sqrt(np.mean(samples * samples)))
+    peak = float(np.max(np.abs(samples)))
+    rms_db = 20.0 * math.log10(max(rms, 1e-9))
+    peak_db = 20.0 * math.log10(max(peak, 1e-9))
+    print(f"Audio: {len(pcm) / SAMPLE_RATE:.2f} s a {SAMPLE_RATE} Hz mono")
+    print(f"Nivel total: RMS {rms_db:.1f} dBFS · pico {peak_db:.1f} dBFS")
+    block = SAMPLE_RATE // 2
+    for i in range(0, len(samples), block):
+        chunk = samples[i:i + block]
+        if len(chunk) == 0:
+            continue
+        brms = float(np.sqrt(np.mean(chunk * chunk)))
+        bdb = 20.0 * math.log10(max(brms, 1e-9))
+        bar = "#" * max(0, min(40, int((bdb + 60.0) / 1.5)))
+        print(f"  {i / SAMPLE_RATE:4.1f}s {bdb:6.1f} dBFS {bar}")
+
+    models = data_dir() / "models"
+    vosk_dir = models / "vosk-model-small-es-0.42"
+    whisper_dir = models / "whisper"
+    try:
+        from vosk import Model, SetLogLevel  # type: ignore
+        SetLogLevel(-1)
+        vmodel = Model(str(vosk_dir))
+    except Exception as exc:  # noqa: BLE001
+        print(f"Vosk: error al cargar: {exc}")
+        vmodel = None
+    if vmodel is not None:
+        libre = " ".join(vosk_transcribe(vmodel, pcm))
+        print(f"Vosk libre: {libre or '(sin texto)'}")
+        con_gramatica = " ".join(vosk_transcribe(vmodel, pcm, build_wake_grammar()))
+        candidato = is_wake_candidate(con_gramatica)
+        print(f"Vosk wake: {con_gramatica or '(sin texto)'}"
+              f" · candidato={'sí' if candidato else 'no'}")
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+        wmodel = WhisperModel(
+            args.verify_model, device="cpu", compute_type="int8",
+            cpu_threads=4, download_root=str(whisper_dir),
+            local_files_only=True,
+        )
+        wtext, wconf = whisper_transcribe(wmodel, pcm)
+        print(f"Whisper {args.verify_model}: {wtext or '(sin texto)'}"
+              f" · confianza heurística {wconf:.2f}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"Whisper {args.verify_model}: error: {exc}")
+    print("Si los niveles no suben al hablar, el problema es el micrófono; "
+          "si suben pero no hay texto, es el reconocimiento.")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Helper de voz local de Nara (audio, STT y TTS).")
@@ -672,6 +839,17 @@ def build_parser() -> argparse.ArgumentParser:
     mic.add_argument("--seconds", type=float, default=3.0)
     mic.add_argument("--target", default=None)
     mic.set_defaults(func=cmd_mic_check)
+
+    diag = sub.add_parser(
+        "diagnose",
+        help="grabar unos segundos y mostrar niveles, Vosk y Whisper")
+    diag.add_argument("--seconds", type=float, default=6.0)
+    diag.add_argument("--target", default=None)
+    diag.add_argument("--input-wav", type=Path, default=None)
+    diag.add_argument("--verify-model", default="tiny")
+    diag.add_argument("--save", type=Path, default=None,
+                      help="guardar una copia del WAV grabado (opcional)")
+    diag.set_defaults(func=cmd_diagnose)
     return parser
 
 
