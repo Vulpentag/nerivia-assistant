@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 180" width="880" height="180">
+  <rect width="880" height="180" fill="#F7F3E8" />
+
+  
+  <text x="48" y="38" font-family="&#39;Courier Prime&#39;, monospace" font-size="11" fill="#1F1D1B" opacity="0.6">EL ORIGEN DEL NOMBRE</text>
+
+  
+  <g transform="translate(88, 96)">
+    <text x="0" y="0" font-family="&#39;Alegreya&#39;, Georgia, serif" font-size="30" fill="#1F1D1B" opacity="0.35">Eris</text>
+    <path d="M-6,-8 C15,-12 36,-4 58,-10" fill="none" stroke="#1F1D1B" stroke-width="1.4" opacity="0.5" />
+  </g>
+
+  
+  <path d="M162,88 C192,72 212,106 248,88 C262,81 278,92 296,88" fill="none" stroke="#1F1D1B" stroke-width="1.4" stroke-linecap="round" />
+
+  
+  <g transform="translate(316, 96)">
+    <text x="0" y="0" font-family="&#39;Alegreya&#39;, Georgia, serif" font-size="30" fill="#1F1D1B" opacity="0.6">Nara</text>
+    <text x="0" y="24" font-family="&#39;Courier Prime&#39;, monospace" font-size="10.5" fill="#1F1D1B" opacity="0.6">guarda la huella</text>
+    <path d="M-2,6 L28,6" fill="none" stroke="#B5533C" stroke-width="1.8" />
+  </g>
+
+  
+  <path d="M398,88 L508,88" fill="none" stroke="#1F1D1B" stroke-width="2" stroke-linecap="round" />
+  <path d="M500,82 L509,88 L500,94" fill="none" stroke="#1F1D1B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+
+  
+  <g transform="translate(534, 98)">
+    <text x="0" y="0" font-family="&#39;Alegreya&#39;, Georgia, serif" font-size="40" font-weight="700" fill="#1F1D1B">Neri<tspan fill="#B5533C">via</tspan></text>
+    <text x="0" y="26" font-family="&#39;Courier Prime&#39;, monospace" font-size="11.5" fill="#1F1D1B" opacity="0.8">«via» = camino en latín · se llama «oye Neri»</text>
+    <path d="M0,6 C45,5 85,7 128,6" fill="none" stroke="#1F1D1B" stroke-width="1.5" />
+  </g>
+</svg>

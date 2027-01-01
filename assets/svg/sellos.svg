@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 76" width="880" height="76">
+  <rect width="880" height="76" fill="#F7F3E8" />
+
+  
+  <g transform="translate(65, 16)">
+    <path d="M2,4 L168,2 L170,40 L0,42 Z" fill="none" stroke="#1F1D1B" stroke-width="1.6" />
+    <path d="M5,7 L165,5" fill="none" stroke="#1F1D1B" stroke-width="0.6" opacity="0.35" />
+    <text x="85" y="27" text-anchor="middle" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" font-weight="700" fill="#1F1D1B">LOCAL · SIN LLM</text>
+  </g>
+
+  
+  <g transform="translate(260, 16)">
+    <path d="M1,3 L144,5 L142,41 L3,39 Z" fill="none" stroke="#B5533C" stroke-width="1.8" />
+    <text x="72" y="27" text-anchor="middle" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" font-weight="700" fill="#B5533C">HECHO EN BLOOD</text>
+  </g>
+
+  
+  <g transform="translate(429, 16)">
+    <path d="M2,2 L198,4 L196,42 L1,40 Z" fill="none" stroke="#1F1D1B" stroke-width="1.6" />
+    <text x="99" y="27" text-anchor="middle" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" font-weight="700" fill="#1F1D1B">LINUX · PIPEWIRE</text>
+  </g>
+
+  
+  <g transform="translate(652, 16)">
+    <path d="M3,4 L161,2 L162,40 L1,41 Z" fill="none" stroke="#1F1D1B" stroke-width="1.6" />
+    <g stroke="#1F1D1B" stroke-width="0.7" opacity="0.3">
+      <line x1="146" y1="2" x2="162" y2="18" />
+      <line x1="153" y1="2" x2="162" y2="11" />
+    </g>
+    <text x="81" y="27" text-anchor="middle" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" font-weight="700" fill="#1F1D1B">LICENCIA MIT</text>
+  </g>
+</svg>

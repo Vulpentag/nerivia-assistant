@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 190" width="880" height="190">
+  <rect width="880" height="190" fill="#F7F3E8" />
+
+  
+  <g transform="translate(56, 48)" fill="none" stroke="#1F1D1B" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M12,4 L122,2 L120,76 L10,78 Z" stroke-width="1.8" />
+    <path d="M15,7 L118,5" stroke-width="0.6" opacity="0.35" />
+    
+    <path d="M10,78 L-6,104 L138,103 L120,76" stroke-width="1.8" />
+    <line x1="22" y1="88" x2="108" y2="87" stroke-width="1" opacity="0.5" />
+    <line x1="16" y1="95" x2="114" y2="94" stroke-width="1" opacity="0.5" />
+    
+    <path d="M40,42 C52,28 66,52 78,38 L92,38" stroke="#B5533C" stroke-width="2" />
+  </g>
+
+  
+  <g transform="translate(248, 52)">
+    <text x="0" y="0" font-family="&#39;Alegreya&#39;, Georgia, serif" font-size="22" font-weight="700" fill="#1F1D1B">Corre donde estás, sin GPU</text>
+    <path d="M0,10 C120,8 280,12 420,9" fill="none" stroke="#1F1D1B" stroke-width="1.2" />
+
+    <g font-family="&#39;Courier Prime&#39;, monospace" font-size="12" fill="#1F1D1B">
+      <text x="0" y="38">Equipo   · Acer Aspire A315-42</text>
+      <text x="0" y="60">CPU      · AMD Athlon 300U (2C / 4H)</text>
+      <text x="0" y="82">Memoria  · ~6,7 GiB RAM · <tspan fill="#B5533C" font-weight="700">sin GPU para IA</tspan></text>
+      <text x="0" y="104">Sistema  · PikaOS 4 · Wayland · PipeWire</text>
+    </g>
+  </g>
+</svg>

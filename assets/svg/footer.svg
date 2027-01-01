@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 120" width="880" height="120">
+  <rect width="880" height="120" fill="#F7F3E8" />
+  
+  
+  <path d="M48,26 C260,24 520,28 832,25" fill="none" stroke="#1F1D1B" stroke-width="1" opacity="0.25" />
+  
+  
+  <path d="M48,68 C140,68 205,66 268,68" fill="none" stroke="#1F1D1B" stroke-width="1.6" stroke-linecap="round" />
+  <circle cx="276" cy="68" r="3.5" fill="#B5533C" />
+
+  <text x="440" y="64" text-anchor="middle" font-family="&#39;Alegreya&#39;, Georgia, serif" font-size="20" font-style="italic" fill="#1F1D1B">«Un camino que se hace contigo.»</text>
+  <text x="440" y="88" text-anchor="middle" font-family="&#39;Courier Prime&#39;, monospace" font-size="11" fill="#1F1D1B" opacity="0.65">Vulpentag · Nerivia · Licencia MIT · 2027</text>
+
+  <path d="M604,68 C675,66 745,69 832,68" fill="none" stroke="#B5533C" stroke-width="1.8" stroke-linecap="round" />
+</svg>

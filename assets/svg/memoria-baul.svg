@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 190" width="880" height="190">
+  <rect width="880" height="190" fill="#F7F3E8" />
+
+  
+  <g transform="translate(62, 42)" fill="none" stroke="#1F1D1B" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M8,36 C20,8 118,8 130,36 L132,96 L6,96 Z" stroke-width="2" />
+    <line x1="6" y1="54" x2="132" y2="54" stroke-width="1.6" />
+    
+    <g stroke-width="0.9" opacity="0.35">
+      <line x1="28" y1="22" x2="28" y2="52" />
+      <line x1="42" y1="17" x2="42" y2="52" />
+      <line x1="56" y1="15" x2="56" y2="52" />
+      <line x1="70" y1="15" x2="70" y2="52" />
+      <line x1="84" y1="15" x2="84" y2="52" />
+      <line x1="98" y1="17" x2="98" y2="52" />
+      <line x1="112" y1="22" x2="112" y2="52" />
+    </g>
+    
+    <rect x="61" y="47" width="16" height="22" rx="2" stroke="#B5533C" stroke-width="1.8" />
+    <circle cx="69" cy="56" r="2.2" fill="#B5533C" />
+  </g>
+
+  
+  <g transform="translate(245, 52)">
+    <text x="0" y="0" font-family="&#39;Alegreya&#39;, Georgia, serif" font-size="22" font-weight="700" fill="#1F1D1B">Memoria que puedes abrir</text>
+    <path d="M0,10 C150,8 340,12 560,9" fill="none" stroke="#1F1D1B" stroke-width="1.2" />
+    <text x="0" y="40" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" fill="#1F1D1B">Formato: JSON / JSONL legible (binario solo tras medir).</text>
+    <text x="0" y="64" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" fill="#1F1D1B">Huella de voz opcional: filtro, nunca llave.</text>
+    <text x="0" y="88" font-family="&#39;Courier Prime&#39;, monospace" font-size="12" fill="#B5533C">Borrar memoria exige confirmación explícita.</text>
+  </g>
+</svg>
