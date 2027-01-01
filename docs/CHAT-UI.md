@@ -48,7 +48,8 @@ printf 'Abre Firefox, por favor\nMe siento cansado\n/salir\n' | blood run -- cha
 ## Límites conocidos
 
 - La maqueta **no** habla con `blood run -- chat`; las respuestas pueden
-  divergir del núcleo real.
+  divergir del núcleo real (por ejemplo, la red de crisis en Blood todavía no
+  está portada a JavaScript).
 - No atiende crisis ni sustituye acompañamiento humano; el aviso del panel
   lateral es informativo.
 - No hay accesibilidad avanzada ni atajos de teclado más allá de tabulador y

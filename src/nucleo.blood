@@ -23,6 +23,7 @@ pub struct Turno {
 pub struct Nucleo {
     pub nb: nerivia.classifier.NaiveBayes
     pub memory: nerivia.memoria.Memory
+    pub crisis: nerivia.crisis.Guard
     pub turns: u64
 }
 
@@ -55,6 +56,7 @@ pub fn Nucleo.new() -> Nucleo {
     Nucleo {
         nb,
         memory: nerivia.memoria.Memory.new(),
+        crisis: nerivia.crisis.Guard.new(),
         turns: 0,
     }
 }
@@ -66,6 +68,24 @@ pub fn Nucleo.corregir(mut n: Nucleo, text: str, intent: str) {
 }
 
 pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
+    // Red de seguridad primero: nunca pasa por ELIZA ni por memoria.
+    let aviso = n.crisis.check(text)
+    if aviso is .Some(msg) {
+        n.turns += 1
+        return Turno {
+            text: text.clone(),
+            normalized: nerivia.intents.normalize(text),
+            template: "",
+            slot: "",
+            intent: "",
+            intent_confidence: 0.0,
+            expert: "crisis",
+            expert_confidence: 1.0,
+            response: msg,
+            nb_probs: Vec.new<(str, f64)>(),
+            expert_probs: Vec.new<(str, f64)>(),
+        }
+    }
     let pred = n.nb.predict(text)
     let engine = nerivia.intents.demo_engine()
     let matched = engine.match_text(text)
@@ -213,4 +233,32 @@ test "el texto vacio cae en desconocido" {
     let t = n.respond("   ", 1_700_100_000)
     assert t.expert == "desconocido"
     assert t.response == "No lo se; no tengo informacion sobre eso."
+}
+
+test "la red de crisis tiene prioridad sobre la charla" {
+    let n = Nucleo.new()
+    let t = n.respond("Me quiero morir", 1_700_100_000)
+    assert t.expert == "crisis"
+    assert t.response.contains("*4141")
+    assert t.response.contains("131")
+    assert !t.response.contains("¿Por que")
+}
+
+test "las frases hechas siguen siendo charla" {
+    let n = Nucleo.new()
+    let t = n.respond("Me muero de risa", 1_700_100_000)
+    assert t.expert != "crisis"
+    assert n.crisis.state == "none"
+}
+
+test "la sesion recuerda el estado de crisis entre turnos" {
+    let n = Nucleo.new()
+    let a = n.respond("no puedo mas", 1_700_100_000)
+    assert a.expert == "crisis"
+    assert a.response.contains("Estas pensando")
+    assert n.crisis.state == "duda"
+    let b = n.respond("Abre Firefox, por favor", 1_700_100_060)
+    assert b.expert == "crisis"
+    assert b.response.contains("*4141")
+    assert n.crisis.state == "alto"
 }

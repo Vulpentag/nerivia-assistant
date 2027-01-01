@@ -15,19 +15,25 @@ completo —incluido lo que falta— está en [DISENO.md](DISENO.md) (§7) y
 
 Un turno de prueba entra como texto y sale con:
 
-1. **Percepción**: normalización, tokens, features con prefijo (`w:` palabra,
+1. **Red de seguridad de crisis** (`src/crisis.blood`): antes que cualquier
+   otro experto detecta expresiones de riesgo, responde con teléfonos de ayuda
+   (Chile: `*4141` y `131`) y mantiene estado de cuidado durante la sesión.
+   Las frases hechas («me muero de risa», «me voy a cortar el pelo») no
+   disparan el aviso.
+2. **Percepción**: normalización, tokens, features con prefijo (`w:` palabra,
    `b:` bigrama, `c:` trigrama) y vector hash de 256 dimensiones.
-2. **Comprensión**: plantillas exactas de `src/intents.blood` + Naive Bayes
+3. **Comprensión**: plantillas exactas de `src/intents.blood` + Naive Bayes
    multinomial online con suavizado de Laplace y softmax.
-3. **Router**: softmax sobre cinco especialistas (`orden`, `opencode`,
+4. **Router**: softmax sobre cinco especialistas (`orden`, `opencode`,
    `charla`, `memoria`, `desconocido`) a partir de la plantilla, la
    predicción Bayes y pistas léxicas.
-4. **Respuesta**: orden con app conocida, descripción de tarea OpenCode,
+5. **Respuesta**: orden con app conocida, descripción de tarea OpenCode,
    reflejo ELIZA, recuperación de memoria por coseno × recencia o un «no lo
    sé» honesto.
-5. **Aprendizaje en línea**: `Nucleo.corregir(texto, intencion)` suma un
+6. **Aprendizaje en línea**: `Nucleo.corregir(texto, intencion)` suma un
    ejemplo etiquetado; el siguiente turno ya usa el conteo actualizado.
-6. **Registro**: cada turno se guarda como episodio en memoria (solo RAM).
+7. **Registro**: cada turno se guarda como episodio en memoria (solo RAM),
+   salvo los turnos de crisis.
 
 Todo es local, determinista y sin nube, LLM ni GPU.
 
@@ -40,11 +46,12 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | `src/router.blood` | Evidencias, pesos por especialista, softmax | 6 |
 | `src/reflection.blood` | Reglas ELIZA, reflejo de pronombres, honestidad | 4 |
 | `src/memoria.blood` | Episodios, relevancia con decaimiento, top-k | 4 |
-| `src/nucleo.blood` | Integración del turno, semilla NB, corrección | 9 |
-| **Total nuevo** | | **31** |
+| `src/crisis.blood` | Red de seguridad de crisis, estado de sesión, frases hechas | 5 |
+| `src/nucleo.blood` | Integración del turno, semilla NB, corrección, crisis | 12 |
+| **Total nuevo** | | **39** |
 
-Con las pruebas que ya existían y las 4 de memoria persistente, `blood test`
-suma **73 pruebas** en verde
+Con las pruebas que ya existían, las 4 de memoria persistente y las 5 de
+crisis, `blood test` suma **81 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -108,9 +115,10 @@ línea **no se guardan entre invocaciones** todavía.
 - **OpenCode**: el núcleo solo describe qué haría; no ejecuta procesos.
 - **Voz**: el helper de voz no llama todavía a este núcleo; el camino
   `run`/`diagnose` sigue usando wake + gramática actual.
-- **Crisis**: la red de seguridad del boceto Python (frases de crisis y
-  teléfonos de ayuda) no está portada ni integrada aquí. No usar este
-  prototipo como acompañante emocional.
+- **Crisis**: la red de seguridad ya está portada a Blood (`src/crisis.blood`)
+  y se ejecuta antes que ELIZA. Es una lista de expresiones, no un diagnóstico:
+  requiere revisión con formación en salud mental y confirmar país/teléfonos
+  antes de publicar. No usar este prototipo como acompañante emocional.
 - **Conocimiento enseñado**: no existe todavía `knowledge.jsonl` ni el flujo
   «no sé → enséñame».
 
@@ -121,8 +129,8 @@ línea **no se guardan entre invocaciones** todavía.
    de ejecutar».
 3. Conectar el almacén JSONL (`memoria_disco`) al núcleo y añadir perfil y
    olvido por antigüedad.
-4. Portar la red de seguridad de crisis antes de exponer charla por voz.
-5. Conectar `nucleo.respond` al helper de voz y medir latencia real.
+4. Conectar `nucleo.respond` al helper de voz y medir latencia real,
+   manteniendo la red de crisis antes que cualquier otro experto.
 
 Cada paso debe venir con pruebas en Blood y actualizar este documento con lo
 que realmente funcione.

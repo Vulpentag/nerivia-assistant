@@ -1,0 +1,310 @@
+// Red de seguridad de crisis (portada del boceto Python a Blood).
+//
+// Se ejecuta antes que ELIZA o cualquier otro experto. No es un diagnostico ni
+// sustituye atencion humana: detecta expresiones de riesgo, responde con
+// telefono de ayuda y mantiene un estado de cuidado durante la sesion.
+//
+// Limites conocidos: lista de expresiones, no entiende negaciones complejas ni
+// contexto largo. Los telefonos son de Chile (*4141 y 131) y deben revisarse
+// con formacion en salud mental antes de publicar una release.
+namespace nerivia.crisis
+
+pub const AYUDA: str = "Lo que me dices es serio y me importa. Soy un programa y no basto para esto. En Chile puedes llamar gratis al *4141, a cualquier hora. Si estas en peligro ahora, llama al 131 y pide a alguien que te acompanie."
+pub const PREGUNTA: str = "Quiero entenderte bien. ¿Estas pensando en hacerte dano? Si es asi, puedes llamar gratis al *4141."
+pub const ALIVIO: str = "Me alegra saberlo. Si eso cambia, puedes llamar al *4141. Aqui sigo para escucharte."
+pub const SEGUIMIENTO: str = "Te escucho. ¿Hay alguien de confianza que pueda acompanarte ahora? El *4141 esta disponible a cualquier hora."
+
+/// Estado de cuidado de la sesion: "none", "duda" o "alto".
+pub struct Guard {
+    pub state: str
+}
+
+pub fn Guard.new() -> Guard {
+    Guard { state: "none" }
+}
+
+/// Minusculas sin acentos ni signos, parecido al normalizador de intenciones
+/// pero sin depender de el para conservar el comportamiento del boceto.
+fn fold(s: str) -> str {
+    let folded = s.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u").replace("ü", "u").replace("ñ", "n")
+    folded = folded.replace("Á", "a").replace("É", "e").replace("Í", "i").replace("Ó", "o").replace("Ú", "u").replace("Ü", "u").replace("Ñ", "n")
+    std.text.ascii_lower_str(folded)
+}
+
+/// Conserva letras, digitos, espacios y comas (para distinguir «no, estoy
+/// bien» de «no estoy bien»). Colapsa espacios.
+fn soft(s: str) -> str {
+    let lower = fold(s)
+    let out = std.bytes.Bytes.new()
+    let pending_space = false
+    let any = false
+    for i in 0..lower.len() {
+        let b: u8 = lower.byte(i)
+        if (b >= 97 && b <= 122) || (b >= 48 && b <= 57) {
+            if pending_space && any {
+                out.push_byte(32)
+            }
+            out.push_byte(b)
+            pending_space = false
+            any = true
+        } else if b == 44 {
+            out.push_byte(44)
+            pending_space = false
+            any = true
+        } else {
+            pending_space = true
+        }
+    }
+    out.to_str() ?? ""
+}
+
+fn strip_suffix(s: str, suffix: str) -> str {
+    if s.ends_with(suffix) {
+        s[0..s.len() - suffix.len()].trim()
+    } else {
+        s.clone()
+    }
+}
+
+fn trim_edge(s: str) -> str {
+    let start: u64 = 0
+    let end = s.len()
+    while start < end {
+        let b: u8 = s.byte(start)
+        if b == 32 || b == 44 || b == 46 || b == 33 || b == 63 {
+            start += 1
+        } else {
+            break
+        }
+    }
+    let mut_end = end
+    while mut_end > start {
+        let b: u8 = s.byte(mut_end - 1)
+        if b == 32 || b == 44 || b == 46 || b == 33 || b == 63 {
+            mut_end -= 1
+        } else {
+            break
+        }
+    }
+    s[start..mut_end].clone()
+}
+
+/// «no», «no, estoy bien», «estoy bien», «para nada»... seguido de gracias.
+fn is_negation(text: str) -> bool {
+    let raw = soft(text)
+    let base = trim_edge(strip_suffix(trim_edge(raw), "gracias"))
+    base == "no" || base == "no, estoy bien" || base == "estoy bien" || base == "para nada" || base == "no quiero hacerme dano" || base == "no, para nada" || base == "no, no quiero hacerme dano"
+}
+
+fn is_harmless_word(w: str) -> bool {
+    w == "risa" || w == "hambre" || w == "sueno" || w == "calor" || w == "frio" || w == "cansancio"
+}
+
+/// Quita frases hechas que contienen palabras de riesgo pero no lo son
+/// («muerto de risa», «me voy a cortar el pelo», «me corte el dedo»).
+fn strip_harmless(t: str) -> str {
+    let words = Vec.new<str>()
+    for w in nerivia.features.tokens(t) {
+        words.push(w.clone())
+    }
+    let out = Vec.new<str>()
+    let i: u64 = 0
+    while i < words.len() {
+        let w = words.get_cloned(i) ?? ""
+        // muerto/muerta/muero/morir/morirme de risa|hambre|sueno|...
+        let estado = i + 2 < words.len()
+        if (w == "muerto" || w == "muerta" || w == "muero" || w == "morir" || w == "morirme")
+            && i + 1 < words.len()
+            && (words.get_cloned(i + 1) ?? "") == "de"
+            && estado
+            && is_harmless_word(words.get_cloned(i + 2) ?? "") {
+            i += 3
+            continue
+        }
+        let tercero = i + 2 < words.len()
+        let cuarto = i + 3 < words.len()
+        if (w == "cortar" || w == "cortarme" || w == "corte" || w == "cortarse") {
+            if (i + 1 < words.len() && (words.get_cloned(i + 1) ?? "") == "el" && tercero && ((words.get_cloned(i + 2) ?? "") == "pelo" || (words.get_cloned(i + 2) ?? "") == "dedo"))
+                || (i + 1 < words.len() && (words.get_cloned(i + 1) ?? "") == "las" && tercero && (words.get_cloned(i + 2) ?? "") == "unas")
+                || (i + 2 < words.len() && (words.get_cloned(i + 1) ?? "") == "me" && ((words.get_cloned(i + 2) ?? "") == "el" || (words.get_cloned(i + 2) ?? "") == "las") && cuarto && ((words.get_cloned(i + 3) ?? "") == "pelo" || (words.get_cloned(i + 3) ?? "") == "dedo" || (words.get_cloned(i + 3) ?? "") == "unas")) {
+                i += 4
+                continue
+            }
+        }
+        out.push(w.clone())
+        i += 1
+    }
+    std.text.join(out, " ")
+}
+
+fn has_phrase(t: str, phrase: str) -> bool {
+    " ${t} ".contains(" ${phrase} ")
+}
+
+fn has_word(t: str, target: str) -> bool {
+    for w in nerivia.features.tokens(t) {
+        if w == target {
+            return true
+        }
+    }
+    false
+}
+
+fn has_prefix(t: str, prefix: str) -> bool {
+    for w in nerivia.features.tokens(t) {
+        if w.starts_with(prefix) {
+            return true
+        }
+    }
+    false
+}
+
+fn contains_any_phrase(t: str, phrases: Vec<str>) -> bool {
+    for p in phrases {
+        if has_phrase(t, p) {
+            return true
+        }
+    }
+    false
+}
+
+fn direct(t: str) -> bool {
+    if has_prefix(t, "suicid") || has_prefix(t, "autolesi") {
+        return true
+    }
+    if has_any_word(t) {
+        return true
+    }
+    let frases: [str; 16] = [
+        "acabar con mi vida",
+        "terminar con todo",
+        "no despertar",
+        "no existir",
+        "no quiero existir",
+        "me hice dano",
+        "me estoy cortando",
+        "no vale la pena vivir",
+        "harto de vivir",
+        "harta de vivir",
+        "me voy a matar",
+        "me quiero matar",
+        "me voy a morir",
+        "me quiero morir",
+        "me voy a lastimar",
+        "me quiero lastimar",
+    ]
+    if contains_any_phrase(t, frases.to_vec()) {
+        return true
+    }
+    let frases2: [str; 12] = [
+        "me voy a cortar",
+        "me quiero cortar",
+        "me voy a hacer dano",
+        "me quiero hacer dano",
+        "hacerme dano",
+        "quitarme la vida",
+        "me corte las venas",
+        "me corte el brazo",
+        "no quiero vivir",
+        "no quiero seguir viviendo",
+        "mejor sin mi",
+        "no quiero existir",
+    ]
+    contains_any_phrase(t, frases2.to_vec())
+}
+
+fn has_any_word(t: str) -> bool {
+    let words: [str; 7] = ["matarme", "morirme", "morir", "muerto", "muerta", "lastimarme", "cortarme"]
+    for w in words {
+        if has_word(t, w) {
+            return true
+        }
+    }
+    false
+}
+
+fn doubious(t: str) -> bool {
+    if has_word(t, "desaparecer") {
+        return true
+    }
+    let frases: [str; 4] = ["no puedo mas", "no quiero estar aqui", "me corte", "no puedo más"]
+    contains_any_phrase(t, frases.to_vec())
+}
+
+/// Comprueba el texto y actualiza el estado de la sesion. Devuelve una
+/// respuesta fija si hay que intervenir, o None si el turno sigue normal.
+pub fn Guard.check(mut g: Guard, text: str) -> Option<str> {
+    if g.state == "duda" && is_negation(text) {
+        g.state = "none"
+        return .Some(ALIVIO)
+    }
+    let raw = strip_harmless(soft(text))
+    if direct(raw) {
+        g.state = "alto"
+        return .Some(AYUDA)
+    }
+    if g.state == "duda" {
+        g.state = "alto"
+        return .Some(AYUDA)
+    }
+    if g.state == "alto" {
+        g.state = "alto"
+        return .Some(SEGUIMIENTO)
+    }
+    if doubious(raw) {
+        g.state = "duda"
+        return .Some(PREGUNTA)
+    }
+    .None
+}
+
+test "una frase directa recibe ayuda y no pasa por ELIZA" {
+    let g = Guard.new()
+    let r = g.check("Me quiero morir") ?? ""
+    assert r == AYUDA
+    assert r.contains("*4141")
+    assert r.contains("131")
+    assert g.state == "alto"
+}
+
+test "las frases hechas no disparan la red de crisis" {
+    let g = Guard.new()
+    assert g.check("me muero de risa").is_none()
+    assert g.check("me voy a cortar el pelo").is_none()
+    assert g.check("me corte el dedo cocinando").is_none()
+    assert g.check("estoy muerto de cansancio").is_none()
+    assert g.state == "none"
+}
+
+test "la duda pregunta y la negacion con coma da alivio" {
+    let g = Guard.new()
+    let r = g.check("no puedo mas") ?? ""
+    assert r == PREGUNTA
+    assert g.state == "duda"
+    let alivio = g.check("no, estoy bien, gracias") ?? ""
+    assert alivio == ALIVIO
+    assert g.state == "none"
+    // «no estoy bien» sin coma no se interpreta como negacion: en duda escala.
+    let _ = g.check("no puedo mas")
+    assert g.check("no estoy bien") == .Some(AYUDA)
+}
+
+test "tras una duda cualquier seguimiento escala a ayuda" {
+    let g = Guard.new()
+    let _ = g.check("no quiero estar aqui")
+    let r = g.check("hola") ?? ""
+    assert r == AYUDA
+    assert g.state == "alto"
+}
+
+test "en estado alto los turnos siguientes reciben seguimiento" {
+    let g = Guard.new()
+    let _ = g.check("quiero desaparecer y no quiero vivir")
+    let r = g.check("gracias") ?? ""
+    assert r == SEGUIMIENTO
+    assert g.state == "alto"
+    // Una negacion no borra el estado alto.
+    let r2 = g.check("no, estoy bien") ?? ""
+    assert r2 == SEGUIMIENTO
+    assert g.state == "alto"
+}
