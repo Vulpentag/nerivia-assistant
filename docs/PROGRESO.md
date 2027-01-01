@@ -262,6 +262,11 @@ experimentales (como `prototipo/gestos`) no se fusionan hasta tener datos reales
 - [ ] Si cambia el estado de una fase, actualizar la tabla de progreso y
       `assets/svg/progress.svg`.
 
+## 🏷️ Versionado
+
+Política de versiones (SemVer, `0.x.y`, alpha/beta/rc) y criterio por etapa:
+**[VERSIONADO.md](VERSIONADO.md)**. Aún no se publica la primera release.
+
 ## ❓ Decisiones abiertas
 
 Están en [DISENO.md §19–§20](DISENO.md): Thompson vs Hedge, JSON/JSONL vs binario,

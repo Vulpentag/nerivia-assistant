@@ -238,6 +238,7 @@ blood run -- opencode "explica este error de compilación"
 | Documento | Contenido |
 |---|---|
 | [docs/PROGRESO.md](docs/PROGRESO.md) | **Empieza aquí:** hecho, en curso, pendiente y cómo seguir. |
+| [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
 | [docs/FILOSOFIA.md](docs/FILOSOFIA.md) | Principios: mono con editor, ELIZA, honestidad, «no sé». |
 | [docs/MATEMATICAS.md](docs/MATEMATICAS.md) | Bayes, Thompson, coseno y entropía, con límites. |
