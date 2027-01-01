@@ -71,8 +71,9 @@ blood run -- ordenes ruta
 
 ## Límites actuales
 
-- **No lanza aplicaciones reales**: la respuesta es texto y el slot queda en el
-  turno; el lanzador seguro con lista cerrada sigue pendiente.
+- **No lanza aplicaciones por sí sola**: la respuesta es texto y el slot queda
+  en el turno. El lanzador real vive aparte en `src/launcher.blood` y solo abre
+  apps de `apps.json` con confirmación explícita ([APPS.md](APPS.md)).
 - Solo se permiten dos acciones: `abrir_app` y `continuar`.
 - La coincidencia es exacta por frase normalizada; no generaliza variantes ni
   acepta sinónimos.
@@ -87,4 +88,4 @@ blood run -- ordenes ruta
 normalizada y borrado total. `src/nucleo.blood` cubre la resolución de una orden
 enseñada y su recarga; `src/chat.blood` cubre la enseñanza explícita, la
 persistencia entre procesos, el rechazo de acciones no permitidas y la
-prioridad de crisis. `blood test` ejecuta todo junto (**114 pruebas**).
+prioridad de crisis. `blood test` ejecuta todo junto (**117 pruebas**).

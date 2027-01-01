@@ -48,7 +48,7 @@ borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL, conocimiento enseñado, alias en `profile.json` y órdenes en `orders.jsonl`). | **Lanzador seguro de apps, servicio y CI.** |
+| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL, conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`). | **Poda automática por antigüedad, servicio y CI.** |
 
 **Hoy, con honestidad:**
 
@@ -80,7 +80,11 @@ borrar.
   (ver [docs/PERFIL.md](docs/PERFIL.md)).
 - 🗣️ **Órdenes enseñadas (`orders.jsonl`):** «Cuando te diga pon música, abre
   Spotify» guarda la frase y la resuelve después; solo permite abrir una app o
-  continuar, sin shell ni ejecución real (ver [docs/ORDENES.md](docs/ORDENES.md)).
+  continuar (ver [docs/ORDENES.md](docs/ORDENES.md)).
+- 🚀 **Lanzador de apps con lista cerrada (`apps.json`):** «Abre Firefox»
+  pregunta `¿Confirmas? (si/no)` y solo lanza si la app está en la lista
+  configurada, sin shell y con binarios permitidos; CLI
+  `nerivia apps listar|agregar|quitar|abrir` (ver [docs/APPS.md](docs/APPS.md)).
 - 💬 **Chat de terminal en Blood y maqueta gráfica:** `nerivia chat` mantiene
   historial, comandos locales, memoria JSONL y flujo de enseñanza;
   `prototipo/chat/index.html` valida la interfaz visual del chat sin red (ver
@@ -278,6 +282,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md) | Conocimiento enseñado («no sé → enséñame»): formato, permisos 600, comandos y límites. |
 | [docs/PERFIL.md](docs/PERFIL.md) | Perfil local y alias de aplicaciones: `profile.json`, flujo en el chat y límites. |
 | [docs/ORDENES.md](docs/ORDENES.md) | Órdenes enseñadas: `orders.jsonl`, enseñanza explícita y límites. |
+| [docs/APPS.md](docs/APPS.md) | Lanzador de aplicaciones con lista cerrada (`apps.json`), confirmación y límites. |
 | [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
@@ -302,6 +307,7 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Perfil y alias de apps** — `profile.json` con permisos `600`, flujo «¿Qué aplicación es?» y resolución de alias (ver [docs/PERFIL.md](docs/PERFIL.md)).
 - [x] **Corrección y olvido** — corrección/borrado append-only de conocimiento y borrado total confirmado de memoria, conocimiento y perfil.
 - [x] **Compactación explícita** — `memoria compactar <N>` y `conocimiento compactar` con `--confirmar`, atómicos y con permisos `600`.
+- [x] **Lanzador de apps con lista cerrada** — `apps.json` con binarios permitidos, sin shell y con confirmación explícita `sí/no` (ver [docs/APPS.md](docs/APPS.md)).
 - [ ] **Olvido automático por antigüedad** — poda por fecha/baja importancia y política de retención automática.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 

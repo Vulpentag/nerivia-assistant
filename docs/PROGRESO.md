@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 62 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 64 %
 >
 > El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
@@ -30,7 +30,7 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 80 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado y alias en `profile.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado y compactación explícita de episodios/conocimiento; faltan lanzador real de apps y poda automática por antigüedad. |
+| **Memoria y conocimiento** | 85 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado y compactación explícita de episodios/conocimiento; falta poda automática por antigüedad. |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **114 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **117 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -72,8 +72,16 @@ visual del avance; no es una métrica exacta.
       búsqueda exacta normalizada y CLI `nerivia ordenes`. En el chat,
       «Cuando te diga pon música, abre Spotify» guarda la orden y la frase se
       resuelve en el mismo proceso o en otro; crisis y acciones no permitidas
-      no guardan nada. Documentado en [ORDENES.md](ORDENES.md). Sin lanzador
-      real de apps todavía.
+      no guardan nada. Documentado en [ORDENES.md](ORDENES.md).
+- [x] **Lanzador de apps con lista cerrada:** `src/launcher.blood` con
+      `apps.json` (modo 600), binarios absolutos restringidos a `/bin`,
+      `/usr/bin` y `/usr/local/bin`, alias únicos, validación estricta y
+      lanzamiento sin shell en proceso separado (`std.sys.command` + `spawn_io`
+      + `detach`). En el chat, «Abre Firefox» pide `¿Confirmas? (si/no)` solo
+      si está en la lista; negativa y crisis cancelan sin lanzar. CLI
+      `nerivia apps listar|agregar|quitar|abrir --confirmar|ruta`.
+      Documentado en [APPS.md](APPS.md). No resuelve `.desktop` ni está
+      conectado a voz/OpenCode.
 - [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
       ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
       `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
@@ -179,9 +187,8 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** lanzador seguro de apps, poda automática por antigüedad,
-búsqueda semántica sobre disco y registro auditable. Decisiones abiertas en [DISENO.md](DISENO.md)
-(§19–§20).
+**Qué falta:** poda automática por antigüedad, búsqueda semántica sobre disco
+y registro auditable. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
 sesión y poder borrarlo con confirmación.
@@ -211,7 +218,9 @@ sesión y poder borrarlo con confirmación.
 ### Fase 3 · Voz y acciones seguras
 
 - Dictado de órdenes después del wake y búsqueda/confirmación de resultados.
-- Lanzador de apps en **lista cerrada** (sin shell dictado por voz).
+- Lanzador de apps en **lista cerrada** (sin shell dictado por voz): prototipo
+  en `src/launcher.blood` con `apps.json` y confirmación `sí/no`; falta
+  conectarlo a voz y soportar `.desktop`.
 - Puente con OpenCode: `opencode run --format json --session <id> "<prompt>"`, en el
   proyecto, **sin `--auto` por defecto** y con confirmación por teclado/clic.
 - Confirmación explícita para acciones delicadas y para borrar memoria.
@@ -327,7 +336,7 @@ experimentales (como `prototipo/gestos`) no se fusionan hasta tener datos reales
 | Wake por voz / audio | `tools/nerivia_voice.py`, `tools/test_nerivia_voice.py` | `tools/test_nerivia_voice.py`, `blood run -- run --debug` |
 | Núcleo probabilístico | nuevo `src/features.blood`, `classifier.blood`, `router.blood` | `blood test` + documentos |
 | Memoria / conocimiento | nuevo `src/memory.blood`, `knowledge.blood` | `blood test` + prueba manual |
-| Acciones / OpenCode | nuevos `src/actions.blood` o `tools/` | pruebas sin red y con confirmación |
+| Acciones / OpenCode | `src/launcher.blood`, `main.blood`, `tools/` | `blood test` + `blood run -- apps ...` |
 | Documentación / diseño | `README.md`, `docs/` | revisar enlaces y coherencia |
 
 ### 6. Antes de dar algo por terminado

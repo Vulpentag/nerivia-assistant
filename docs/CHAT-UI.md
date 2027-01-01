@@ -51,7 +51,8 @@ Ese chat de terminal guarda los turnos en `~/.local/share/nerivia/memoria.jsonl`
 [CONOCIMIENTO.md](CONOCIMIENTO.md)) y `profile.json` para alias de apps (ver
 [PERFIL.md](PERFIL.md)) y `orders.jsonl` para órdenes enseñadas
 ([ORDENES.md](ORDENES.md)). «Olvida lo que sabes de mí» pide confirmación y
-borra los cuatro archivos y la memoria de la sesión. La maqueta HTML no lee
+borra los cuatro archivos y la memoria de la sesión. El lanzador de apps
+([APPS.md](APPS.md)) usa `apps.json` aparte y pide confirmación `sí/no`. La maqueta HTML no lee
 ninguno de esos archivos.
 
 ## Límites conocidos

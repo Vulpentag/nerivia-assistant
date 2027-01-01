@@ -1,0 +1,287 @@
+// Lanzador de aplicaciones con lista cerrada y sin shell.
+//
+// `apps.json` define explicitamente que aplicaciones se pueden abrir: id,
+// binario absoluto, argumentos opcionales y alias. Nada se ejecuta por shell:
+// se usa `std.sys.command(bin)` con argumentos separados y se rechaza cualquier
+// binario relativo o inexistente. El chat pide confirmacion explicita antes de
+// lanzar nada. Permisos 600 y escritura atomica.
+namespace nerivia.launcher
+
+pub const FILE_NAME: str = "apps.json"
+
+@derive(std.Json)
+pub struct App {
+    pub id: str
+    pub bin: str
+    pub args: Vec<str> = Vec.new<str>()
+    pub label: str = ""
+    pub aliases: Vec<str> = Vec.new<str>()
+}
+
+@derive(std.Json)
+pub struct Config {
+    pub schema: u64 = 1
+    pub propietario: str = "usuario_local"
+    pub write_mode: str = "owner_only"
+    pub apps: Vec<App> = Vec.new<App>()
+}
+
+pub struct Store {
+    pub path: str
+}
+
+pub fn empty_config() -> Config {
+    Config {
+        schema: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+        apps: Vec.new<App>(),
+    }
+}
+
+pub fn Store.default_store() -> Store needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? "."
+    let base = std.sys.Env.var("XDG_DATA_HOME") ?? "${home}/.local/share"
+    let dir = "${base}/nerivia"
+    let path = std.sys.Env.var("NERIVIA_APPS") ?? "${dir}/${FILE_NAME}"
+    Store { path: path.clone() }
+}
+
+pub fn Store.at(path: str) -> Store {
+    Store { path: path.clone() }
+}
+
+fn write_private(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let f = std.sys.AtomicFile.create(path, 0o600)?
+    match try { f.write_all(std.bytes.of_str(text))? } {
+        .Ok(_) => f.commit()?,
+        .Err(e) => {
+            f.abort()
+            fail e
+        },
+    }
+}
+
+pub fn validate(c: Config) -> str {
+    if c.write_mode != "owner_only" {
+        return "write_mode debe ser owner_only"
+    }
+    if c.propietario != "usuario_local" {
+        return "propietario debe ser usuario_local"
+    }
+    if c.schema < 1 {
+        return "schema debe ser >= 1"
+    }
+    let seen_ids = Vec.new<str>()
+    let seen_aliases = Vec.new<str>()
+    for app in c.apps.view_of() {
+        let idn = nerivia.intents.normalize(app.id)
+        if idn.len() == 0 {
+            return "aplicacion sin id"
+        }
+        if seen_ids.contains(idn.clone()) {
+            return "id repetido: ${idn}"
+        }
+        seen_ids.push(idn.clone())
+        if !app.bin.starts_with("/") || app.bin.contains("\n") || app.bin.trim().len() == 0 {
+            return "binario debe ser ruta absoluta: ${app.bin}"
+        }
+        if app.bin.contains("..") {
+            return "binario no puede contener ..: ${app.bin}"
+        }
+        if !app.bin.starts_with("/usr/bin/") && !app.bin.starts_with("/usr/local/bin/") && !app.bin.starts_with("/bin/") {
+            return "binario fuera de rutas permitidas (/bin, /usr/bin, /usr/local/bin): ${app.bin}"
+        }
+        let all_names = Vec.new<str>()
+        all_names.push(idn.clone())
+        for a in app.aliases.view_of() {
+            let an = nerivia.intents.normalize(a.clone())
+            if an.len() == 0 {
+                return "alias vacio en ${app.id}"
+            }
+            all_names.push(an)
+        }
+        for name in all_names.view_of() {
+            if seen_aliases.contains(name.clone()) {
+                return "alias repetido: ${name}"
+            }
+            seen_aliases.push(name.clone())
+        }
+    }
+    ""
+}
+
+pub fn Store.ensure(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    let parent = std.path.parent(s.path) ?? "."
+    match try { std.sys.Fs.make_dir_all(parent)? } {
+        .Ok(_) => (),
+        .Err(e) => return .Err("no se pudo crear el directorio de apps: ${e}"),
+    }
+    if std.sys.Fs.exists(s.path) ?? false {
+        return .Ok(())
+    }
+    let text = "${std.json.encode(empty_config())}\n"
+    match try { write_private(s.path, text)? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo crear ${s.path}: ${e}"),
+    }
+}
+
+pub fn Store.load(s: Store) -> Config needs { std.sys.Fs } {
+    if !(std.sys.Fs.exists(s.path) ?? false) {
+        return empty_config()
+    }
+    let text = std.sys.Fs.read_text(s.path) ?? ""
+    if text.trim().len() == 0 {
+        return empty_config()
+    }
+    let c = match try { std.json.decode<Config>(text)? } {
+        .Ok(v) => v,
+        .Err(_) => return empty_config(),
+    }
+    if validate(c).len() > 0 {
+        empty_config()
+    } else {
+        c
+    }
+}
+
+pub fn Store.save(s: Store, c: Config) -> Result<(), str> needs { std.sys.Fs } {
+    let err = validate(c)
+    if err.len() > 0 {
+        return .Err(err)
+    }
+    let text = "${std.json.encode(c)}\n"
+    match try { write_private(s.path, text)? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo guardar ${s.path}: ${e}"),
+    }
+}
+
+/// Agrega una aplicacion a la lista cerrada. Rechaza ids/alias repetidos.
+pub fn Store.add_app(s: Store, app: App) -> Result<(), str> needs { std.sys.Fs } {
+    let c = s.load()
+    let mut_app = App {
+        id: nerivia.intents.normalize(app.id.clone()),
+        bin: app.bin.trim().clone(),
+        args: app.args.clone(),
+        label: if app.label.trim().len() == 0 { app.id.clone() } else { app.label.clone() },
+        aliases: app.aliases.clone(),
+    }
+    c.apps.push(mut_app)
+    let err = validate(c.clone())
+    if err.len() > 0 {
+        return .Err(err)
+    }
+    s.save(c)
+}
+
+pub fn Store.remove_app(s: Store, id: str) -> Result<(), str> needs { std.sys.Fs } {
+    let target = nerivia.intents.normalize(id)
+    let c = s.load()
+    let out = Vec.new<App>()
+    let found = false
+    for app in c.apps.view_of() {
+        if nerivia.intents.normalize(app.id.clone()) == target {
+            found = true
+        } else {
+            out.push(app.clone())
+        }
+    }
+    if !found {
+        return .Err("no existe la aplicacion: ${target}")
+    }
+    let next = Config {
+        schema: c.schema,
+        propietario: c.propietario,
+        write_mode: c.write_mode,
+        apps: out,
+    }
+    s.save(next)
+}
+
+/// Busca por id o alias normalizado dentro de la lista cerrada.
+pub fn find(c: Config, query: str) -> Option<App> {
+    let q = nerivia.intents.normalize(query)
+    if q.len() == 0 {
+        return .None
+    }
+    for app in c.apps.view_of() {
+        if nerivia.intents.normalize(app.id.clone()) == q {
+            return .Some(app.clone())
+        }
+        for a in app.aliases.view_of() {
+            if nerivia.intents.normalize(a.clone()) == q {
+                return .Some(app.clone())
+            }
+        }
+    }
+    .None
+}
+
+pub fn Store.find(s: Store, query: str) -> Option<App> needs { std.sys.Fs } {
+    find(s.load(), query)
+}
+
+/// Lanza una app de la lista cerrada sin shell y en proceso separado.
+/// Devuelve el pid. Requiere que el binario exista y sea absoluto permitido.
+pub fn launch(app: App) -> Result<u32, str> needs { std.sys.Fs, std.sys.Process } {
+    if !(std.sys.Fs.exists(app.bin.clone()) ?? false) {
+        return .Err("no existe el binario: ${app.bin}")
+    }
+    let cmd = std.sys.command(app.bin.clone())
+    for a in app.args.view_of() {
+        std.sys.arg(mut cmd, a.clone())
+    }
+    let opts = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Null,
+        stdout: std.sys.Stream.Null,
+        stderr: std.sys.Stream.Null,
+        own_group: false,
+        reset_sigpipe: false,
+        detached: true,
+    }
+    match try { std.sys.spawn_io(cmd, opts)? } {
+        .Ok(child) => match child.detach() {
+            .Ok(pid) => .Ok(pid),
+            .Err(err) => match err {
+                std.sys.IoDetachError { child, error: _ } => {
+                    child.abort()
+                    .Err("no se pudo separar el proceso lanzado")
+                },
+            },
+        },
+        .Err(e) => .Err("no se pudo lanzar ${app.bin}: ${e}"),
+    }
+}
+
+test "valida lista cerrada, permisos 600 y busqueda por alias" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-apps")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/apps.json")
+        assert s.ensure().is_ok()
+        assert nerivia.memoria_disco.is_private(s.path)
+        let app = App {
+            id: "editor",
+            bin: "/bin/true",
+            label: "Editor de prueba",
+            aliases: Vec.new<str>(),
+        }
+        app.aliases.push("bloc")
+        assert s.add_app(app).is_ok()
+        assert s.add_app(App { id: "editor", bin: "/bin/true", label: "", aliases: Vec.new<str>() }).is_err()
+        assert s.add_app(App { id: "malo", bin: "rm", label: "", aliases: Vec.new<str>() }).is_err()
+        assert s.add_app(App { id: "fuera", bin: "/tmp/evil", label: "", aliases: Vec.new<str>() }).is_err()
+        let found = s.find("Bloc") ?? App { id: "", bin: "" }
+        assert found.id == "editor"
+        let lanzada = launch(found.clone())
+        assert lanzada.is_ok()
+        assert s.remove_app("editor").is_ok()
+        assert s.find("editor").is_none()
+        assert s.remove_app("editor").is_err()
+        tmp.close()?
+    }
+}

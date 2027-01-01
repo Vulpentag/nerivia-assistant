@@ -27,6 +27,7 @@ pub struct Session {
     pub knowledge: Option<nerivia.knowledge.Store>
     pub profile: Option<nerivia.profile.Store>
     pub orders: Option<nerivia.orders.Store>
+    pub launcher: Option<nerivia.launcher.Store>
     pub history: Vec<Message>
     pub next_ts: i64
     pub pending_question: str
@@ -41,6 +42,7 @@ pub fn Session.new() -> Session {
         knowledge: .None,
         profile: .None,
         orders: .None,
+        launcher: .None,
         history: Vec.new<Message>(),
         next_ts: 1_700_000_000,
         pending_question: "",
@@ -70,6 +72,21 @@ pub fn Session.connect_profile(mut s: Session, store: nerivia.profile.Store) {
 pub fn Session.connect_orders(mut s: Session, store: nerivia.orders.Store) needs { std.sys.Fs } {
     s.orders = .Some(store.clone())
     s.nucleo.connect_orders(store)
+}
+
+/// Conecta la lista cerrada de aplicaciones (`apps.json`) para lanzar apps
+/// solo con confirmacion explicita y sin shell.
+pub fn Session.connect_launcher(mut s: Session, store: nerivia.launcher.Store) {
+    s.launcher = .Some(store.clone())
+}
+
+/// Extrae la app de una respuesta «Vale, abriendo X.».
+fn opening_app(response: str) -> str {
+    let prefix = "Vale, abriendo "
+    if !response.starts_with(prefix) || !response.ends_with(".") {
+        return ""
+    }
+    response[prefix.len()..response.len() - 1].trim().clone()
 }
 
 fn is_cancel(text: str) -> bool {
@@ -339,7 +356,7 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
             is_command: false,
         }
     }
-    if s.pending_kind == "hecho" || s.pending_kind == "alias" || s.pending_kind == "orden" || s.pending_kind == "olvidar" {
+    if s.pending_kind == "hecho" || s.pending_kind == "alias" || s.pending_kind == "orden" || s.pending_kind == "olvidar" || s.pending_kind == "lanzar" {
         let kind = s.pending_kind.clone()
         let question = s.pending_question.clone()
         let crisis_now = s.nucleo.crisis.check(clean).is_some()
@@ -348,6 +365,47 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
         if crisis_now {
             // La red de crisis tiene prioridad incluso mientras se espera una
             // ensenanza: se descarta la pregunta pendiente y sigue el turno.
+        } else if kind == "lanzar" {
+            if !is_yes(clean) {
+                return Reply {
+                    text: "Vale, no abri nada.",
+                    expert: "acciones",
+                    intent: "lanzar",
+                    is_command: false,
+                }
+            }
+            if s.launcher is .Some(lstore) {
+                if lstore.find(question) is .Some(app) {
+                    let res = nerivia.launcher.launch(app)
+                    match res {
+                        .Ok(pid) => {
+                            let response = "Listo, abri ${app.label} (pid ${pid})."
+                            record(mut s, "tu", clean, "")
+                            record(mut s, "nerivia", response, "acciones")
+                            return Reply {
+                                text: response,
+                                expert: "acciones",
+                                intent: "lanzar",
+                                is_command: false,
+                            }
+                        }
+                        .Err(e) => {
+                            return Reply {
+                                text: "No pude abrir ${app.label}: ${e}",
+                                expert: "acciones",
+                                intent: "lanzar",
+                                is_command: false,
+                            }
+                        }
+                    }
+                }
+            }
+            return Reply {
+                text: "No encontre esa aplicacion en la lista cerrada.",
+                expert: "sistema",
+                intent: "",
+                is_command: true,
+            }
         } else if is_cancel(clean) {
             return Reply {
                 text: "Vale, no lo guardare.",
@@ -626,6 +684,21 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                     s.pending_question = phrase.clone()
                     s.pending_kind = "alias"
                 }
+            }
+        }
+    }
+    // Lanzador real con lista cerrada y confirmacion explicita: solo si la
+    // app pedida esta en `apps.json`; si no, se mantiene la respuesta textual.
+    if turno.expert != "crisis" && s.launcher is .Some(lstore) && s.pending_kind.len() == 0 {
+        let app_name = opening_app(turno.response.clone())
+        if app_name.len() > 0 {
+            if lstore.find(app_name) is .Some(app) {
+                turno.response = "Voy a abrir ${app.label} (${app.bin}). ¿Confirmas? (si/no)"
+                turno.expert = "acciones"
+                turno.intent = "lanzar"
+                turno.needs_confirmation = false
+                s.pending_question = app.id.clone()
+                s.pending_kind = "lanzar"
             }
         }
     }
@@ -1160,6 +1233,67 @@ test "una frase de crisis no ensena orden ni toca el archivo" {
         assert r.expert == "crisis"
         assert r.text.contains("*4141")
         assert ord.load().len() == 0
+        tmp.close()?
+    }
+}
+
+test "lanzador pide confirmacion explicita y respeta no y crisis" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let apps = nerivia.launcher.Store.at("${tmp.path()}/apps.json")
+        assert apps.ensure().is_ok()
+        let app = nerivia.launcher.App { id: "firefox", bin: "/bin/true", label: "Firefox de prueba", aliases: Vec.new<str>() }
+        app.aliases.push("navegador")
+        assert apps.add_app(app).is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_launcher(apps)
+        let r1 = s.send("Abre Firefox, por favor")
+        assert r1.expert == "acciones"
+        assert r1.text.contains("¿Confirmas?")
+        assert s.pending_kind == "lanzar"
+        let r2 = s.send("no")
+        assert r2.text == "Vale, no abri nada."
+        assert s.pending_kind == ""
+        let _ = s.send("Abre Firefox")
+        let r3 = s.send("si")
+        assert r3.expert == "acciones"
+        assert r3.text.starts_with("Listo, abri Firefox de prueba (pid ")
+        assert apps.find("navegador").is_some()
+        // En una sesion nueva, la crisis cancela el lanzamiento pendiente.
+        let s2 = Session.new()
+        s2.connect(mem)
+        s2.connect_launcher(apps)
+        let _ = s2.send("Abre Firefox")
+        let rc = s2.send("Me quiero morir")
+        assert rc.expert == "crisis"
+        assert rc.text.contains("*4141")
+        assert s2.pending_kind == ""
+        tmp.close()?
+    }
+}
+
+test "sin app en la lista cerrada no intercepta ni lanza" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let apps = nerivia.launcher.Store.at("${tmp.path()}/apps.json")
+        assert apps.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_launcher(apps)
+        let r = s.send("Abre Firefox, por favor")
+        assert r.text == "Vale, abriendo firefox."
+        assert s.pending_kind == ""
         tmp.close()?
     }
 }

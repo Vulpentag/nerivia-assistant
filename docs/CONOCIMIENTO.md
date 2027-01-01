@@ -137,7 +137,7 @@ corrección de respuesta y pregunta, borrado lógico, rechazo de ids inválidos,
 historial intacto y nueva enseñanza tras borrar. `src/chat.blood` cubre el
 flujo completo, la pregunta factual que cae en charla, las preguntas sociales,
 la cancelación, la prioridad de crisis durante una enseñanza pendiente y la
-recuperación del hecho. `blood test` ejecuta todo junto (**114 pruebas**).
+recuperación del hecho. `blood test` ejecuta todo junto (**117 pruebas**).
 
 ## Límites actuales
 

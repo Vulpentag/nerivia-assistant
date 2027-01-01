@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 114/114; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 117/117; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -166,7 +166,8 @@ recordar y adaptar, no para alucinar.
 | Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; perfil separado en `profile.json`; compactación explícita de episodios; sin poda automática por antigüedad |
 | Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat, corrección/borrado append-only desde CLI y borrado total confirmado; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 4 pruebas; solo hechos |
 | Perfil y alias | `src/profile.blood` + CLI `nerivia perfil`; `profile.json` permisos 600, flujo «¿Qué aplicación es?» en el chat; ver [PERFIL.md](PERFIL.md) | Prototipo verde; 2 pruebas; sin lanzador real de apps |
-| Órdenes enseñadas | `src/orders.blood` + CLI `nerivia ordenes`; `orders.jsonl` permisos 600, «cuando te diga X, abre Y|continúa»; ver [ORDENES.md](ORDENES.md) | Prototipo verde; solo `abrir_app`/`continuar`; sin lanzador real |
+| Órdenes enseñadas | `src/orders.blood` + CLI `nerivia ordenes`; `orders.jsonl` permisos 600, «cuando te diga X, abre Y|continúa»; ver [ORDENES.md](ORDENES.md) | Prototipo verde; solo `abrir_app`/`continuar` |
+| Lanzador de apps | `src/launcher.blood` + CLI `nerivia apps`; `apps.json` permisos 600, lista cerrada, sin shell, confirmación `sí/no`; ver [APPS.md](APPS.md) | Prototipo verde; binarios en `/bin`, `/usr/bin`, `/usr/local/bin`; sin `.desktop` ni voz |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
@@ -214,7 +215,8 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
   y `knowledge` para hechos enseñados ([NUCLEO.md](NUCLEO.md),
   [CONOCIMIENTO.md](CONOCIMIENTO.md)); faltan `learner`, `style`, `dialogue`,
   perfil, olvido y calibración.
-- Lanzador de apps, puente con `opencode run` y carga de configuración TOML.
+- Lanzador conectado a voz y entradas `.desktop`, puente con `opencode run` y
+  carga de configuración TOML.
 - Daemon/servicio systemd y bucle de voz continuo.
 - Pruebas con voz real, con ruido y con el micrófono interno.
 - CI en GitHub (por ahora el repo es público pero sin flujo de integración

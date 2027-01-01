@@ -10,6 +10,8 @@ de tocar código:
    - `docs/MEMORIA.md` — `memoria.jsonl`.
    - `docs/CONOCIMIENTO.md` — «no sé → enséñame», `knowledge.jsonl`.
    - `docs/PERFIL.md` — alias de apps, `profile.json`.
+  - `docs/ORDENES.md` — órdenes enseñadas, `orders.jsonl`.
+  - `docs/APPS.md` — lanzador con lista cerrada, `apps.json`.
    - `docs/CHAT-UI.md` — chat de terminal y maqueta HTML.
    - `docs/DISENO.md` — diseño completo y límites.
 4. Revisa `git status`, `git log --oneline -5` y el último commit en
@@ -62,23 +64,25 @@ git log --oneline -1
 
 ## Estado al 1 de enero de 2027
 
-- `blood check` OK y `blood test` **114/114**.
+- `blood check` OK y `blood test` **117/117**.
 - Último bloque subido: órdenes seguras enseñadas (`orders.jsonl`,
-  «cuando te diga X, abre Y» / «continua»).
+  «cuando te diga X, abre Y» / «continua») y lanzador de apps con lista
+  cerrada (`apps.json`, confirmación `sí/no`, sin shell).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
-  `nucleo`, `chat`, además de los previos de voz/wake/NLG/opencode/config.
-- La CLI conecta el chat a `memoria.jsonl`, `knowledge.jsonl` y
-  `profile.json`; el flujo «no sé → enséñame» y los alias de apps funcionan
-  entre procesos. No hay lanzador real de apps ni conexión del núcleo con voz.
+  `orders`, `launcher`, `nucleo`, `chat`, además de los previos de
+  voz/wake/NLG/opencode/config.
+- La CLI conecta el chat a `memoria.jsonl`, `knowledge.jsonl`,
+  `profile.json`, `orders.jsonl` y `apps.json`; el flujo «no sé → enséñame»,
+  los alias y las órdenes funcionan entre procesos. El lanzador solo abre apps
+  de la lista cerrada y pide confirmación `sí/no`; no hay conexión del núcleo
+  con voz ni resolución de `.desktop`.
 
 ## Próximos pasos seguros, en orden
 
-1. **Lanzador real de apps** con lista cerrada y sin shell; solo después de
-   pruebas y confirmación.
-2. **Olvido automático por antigüedad** (poda por fecha/baja importancia y
+1. **Olvido automático por antigüedad** (poda por fecha/baja importancia y
    política de retención; la compactación explícita ya existe).
-3. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
+2. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por
    hardware/entorno. No presentar como probado lo que no se escuchó en vivo.
 
