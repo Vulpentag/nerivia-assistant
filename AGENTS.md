@@ -1,0 +1,98 @@
+# Guía para agentes que continúen Nerivia
+
+Este archivo es el punto de entrada para otro modelo o una sesión nueva. Antes
+de tocar código:
+
+1. Lee `docs/PARA-IA.md` (estado operativo y reglas).
+2. Lee `docs/PROGRESO.md` (tabla vigente, hecho, en curso y siguiente paso).
+3. Lee el documento del módulo que vayas a tocar:
+   - `docs/NUCLEO.md` — núcleo probabilístico en Blood.
+   - `docs/MEMORIA.md` — `memoria.jsonl`.
+   - `docs/CONOCIMIENTO.md` — «no sé → enséñame», `knowledge.jsonl`.
+   - `docs/PERFIL.md` — alias de apps, `profile.json`.
+   - `docs/CHAT-UI.md` — chat de terminal y maqueta HTML.
+   - `docs/DISENO.md` — diseño completo y límites.
+4. Revisa `git status`, `git log --oneline -5` y el último commit en
+   `origin/main` antes de editar.
+
+## Reglas que no se negocian
+
+- Todo es local: sin nube, sin LLM, sin GPU. El núcleo real está en Blood
+  (`~/.blood/bin/blood`, v0.0.27).
+- No inventar ni presentar como probado lo que solo está diseñado. Si algo no
+  se probó con hardware o corpus real, dilo en la documentación.
+- La red de crisis (`src/crisis.blood`) se ejecuta antes que ELIZA, memoria o
+  conocimiento. Los turnos de crisis no se guardan. Requiere revisión con
+  formación en salud mental antes de publicar.
+- Privacidad: archivos locales con permisos `600`; memoria y conocimiento son
+  append-only; correcciones y borrados son líneas nuevas; «olvida lo que sabes
+  de mí» pide confirmación y borra físicamente memoria, conocimiento y perfil.
+- No tocar `assets/svg/banner.svg`. No incluir equipo personal ni el proyecto
+  Redmi 9A. La tabla de `docs/PROGRESO.md` es la fuente vigente; `progress.svg`
+  es una instantánea anterior.
+- Paleta y estética: crema `#F7F3E8`, tinta `#1F1D1B`, acento `#B5533C`; sin
+  degradados, brillos, 3D, robots, cerebros ni ondas genéricas.
+- No añadir avisos nuevos evitables de `blood lint`; los avisos conocidos son
+  de exports sin cablear y clones innecesarios.
+
+## Flujo de trabajo
+
+Para cada bloque:
+
+```sh
+cd ~/nerivia
+blood check
+blood test
+blood lint        # revisar solo avisos nuevos
+git diff --check
+git add <archivos>
+git commit -m "feat(...): ..."
+git push origin main
+git log --oneline -1
+```
+
+- Un bloque = un tema, con pruebas en Blood y documentación actualizada en el
+  mismo commit.
+- No dejar cambios sin commitear si se acerca el límite de tokens.
+- Si un bloque queda a medias, deja el repo compilando (`blood check` OK) y
+  anota el estado exacto en `docs/PARA-IA.md` y `docs/PROGRESO.md` antes de
+  terminar.
+- Los tests que necesitan archivos usan `std.r#test.TempDir` y variables de
+  entorno `NERIVIA_MEMORIA`, `NERIVIA_CONOCIMIENTO`, `NERIVIA_PERFIL`.
+
+## Estado al 1 de enero de 2027
+
+- `blood check` OK y `blood test` **106/106**.
+- Último bloque subido: `45995ac` — olvido total confirmado de memoria,
+  conocimiento y perfil.
+- Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
+  `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
+  `nucleo`, `chat`, además de los previos de voz/wake/NLG/opencode/config.
+- La CLI conecta el chat a `memoria.jsonl`, `knowledge.jsonl` y
+  `profile.json`; el flujo «no sé → enséñame» y los alias de apps funcionan
+  entre procesos. No hay lanzador real de apps ni conexión del núcleo con voz.
+
+## Próximos pasos seguros, en orden
+
+1. **Corrección/olvido de un hecho concreto desde el chat** («no es eso, es
+   X», «olvida eso») reutilizando `Store.correct` y `Store.erase`; pruebas de
+   flujo y documentación.
+2. **Olvido por antigüedad y compactación** de `memoria.jsonl` y
+   `knowledge.jsonl` (límite de episodios, poda de baja importancia, reescritura
+   atómica con permisos `600` y prueba de conservación de hechos vigentes).
+3. **Enseñanza de órdenes seguras** mapeando frases de ejemplo a intenciones
+   existentes, sin shell libre ni ejecución arbitraria.
+4. **Lanzador real de apps** con lista cerrada y sin shell; solo después de
+   pruebas y confirmación.
+5. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
+   negativas, «hey neri» y captura de orden tras wake está bloqueada por
+   hardware/entorno. No presentar como probado lo que no se escuchó en vivo.
+
+## Bloqueos conocidos
+
+- La barra de lenguajes de GitHub no muestra Blood porque Linguist aún no
+  reconoce `.blood`; la PR `github-linguist/linguist#8427` está abierta.
+- La validación de voz real requiere micrófono con señal (el interno del Acer
+  no capta; se usan audífonos con cable).
+- No hay `jsonschema` instalado para validar externamente contra los esquemas;
+  la validación actual es estructural en código.
