@@ -1,5 +1,5 @@
 # Guía para una IA que continúe Nerivia
-Leer: este archivo, DISENO.md, MATEMATICAS.md y FILOSOFIA.md.
+Leer: PROGRESO.md (estado y que sigue), este archivo, DISENO.md, MATEMATICAS.md y FILOSOFIA.md.
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood

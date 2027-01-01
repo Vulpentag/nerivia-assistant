@@ -7,6 +7,7 @@
   <img alt="Linux" src="https://img.shields.io/badge/Sistema-Linux-0ea5e9?style=for-the-badge&logo=linux&logoColor=white">
   <img alt="Blood" src="https://img.shields.io/badge/Hecha%20en-Blood-8b5cf6?style=for-the-badge">
   <img alt="Sin LLM ni GPU" src="https://img.shields.io/badge/Camino%20cr%C3%ADtico-Sin%20LLM%20%C2%B7%20Sin%20GPU-f97316?style=for-the-badge">
+  <img alt="Progreso" src="https://img.shields.io/badge/Progreso-~40%25-a78bfa?style=for-the-badge">
 </p>
 
 <p align="center"><em>Un camino que se hace contigo.</em></p>
@@ -20,6 +21,21 @@ Todo ocurre en tu equipo: **sin nube, sin LLM y sin GPU en el camino crítico**.
 aprende se queda en local, se puede revisar, corregir y borrar.
 
 ---
+
+## 📊 Progreso del proyecto
+
+<p align="center">
+  <img src="assets/progress.svg" alt="Progreso del proyecto Nerivia: fase 0 completada, prototipo de voz en curso, aprendizaje y memoria en diseño" width="100%">
+</p>
+
+| ✅ Hecho | 🟡 En curso | ⬜ Pensado |
+|---|---|---|
+| Fase 0: núcleo Blood, instalador, documentación y repo público. | Prototipo de voz: wake y TTS probados en vivo; faltan negativas reales y capturar la orden. | Núcleo probabilístico, memoria, conocimiento, acciones seguras, config y servicio. |
+
+> [!TIP]
+> ¿Quieres saber **qué falta, en qué orden y cómo continuar**? Toda la guía de avance
+> para una persona tercera está en **[docs/PROGRESO.md](docs/PROGRESO.md)**: hechos,
+> tareas siguientes con criterios de terminado, archivos clave y reglas del proyecto.
 
 ## ✨ Qué hace hoy
 
@@ -71,6 +87,21 @@ blood run -- wake "Oye nada"             # -> sin wake
 Las herramientas y los modelos se instalan fuera del repo, en `~/.local/share/nerivia/`
 (`venv/` y `models/`). Blood va en `~/.blood` y `uv` en `~/.local/bin`.
 
+## 🩸 Hecha en Blood
+
+<p align="center">
+  <a href="https://blood-lang.org">
+    <img src="assets/blood.svg" alt="Blood" width="230">
+  </a>
+  <br>
+  <sub><em>Un lenguaje compilado, rápido y open source.</em></sub>
+</p>
+
+El **núcleo que decide** —intenciones, respuestas, wake y voz— está escrito en
+[Blood](https://github.com/anomalyco/blood). Los helpers de audio (captura, Vosk,
+Whisper, Piper) son procesos externos pequeños que solo convierten voz en eventos y
+texto en voz; la decisión siempre vuelve a Blood.
+
 ## 🎙️ Hablar con Nerivia
 
 ```sh
@@ -90,6 +121,28 @@ entrada para no despertarse con su propia voz.
 > En el portátil de desarrollo (Acer Aspire A315-42) el micrófono interno no capta sonido;
 > se usa el micrófono de unos audífonos con cable. Cómo seleccionarlo, mediciones y
 > límites en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md).
+
+## 🌱 Filosofía
+
+> ### Un camino que se hace contigo.
+>
+> Nerivia no llega sabiéndolo todo: aprende de lo que le enseñas, de lo que valoras y de
+> tus hábitos. No es una persona, ni un modelo de lenguaje, ni una terapeuta. No promete
+> entenderlo todo.
+
+| | Principio | En la práctica |
+|---|---|---|
+| 🏠 | **Es tuya.** | Lo que aprende queda en tu equipo; puedes verlo, corregirlo y borrarlo. |
+| 🤍 | **Es honesta.** | Si no sabe, lo dice y pregunta. Si le preguntas, dice que es un programa. |
+| 🧭 | **Propone, tú decides.** | Sugiere hábitos; las acciones delicadas piden confirmación. |
+| 🛡️ | **Cuida.** | Ante señales de riesgo deja los juegos de frases y dirige hacia ayuda humana. |
+| 🌱 | **Crece en pequeño.** | Funciona en un equipo modesto y es abierta. |
+
+Sus ideas: el **mono con editor** (proponer, seleccionar, recordar), **ELIZA** (reflejar
+sin fingir comprensión), **Turing**, la **habitación china** y **Blood** (un lenguaje
+joven para un proyecto que también está aprendiendo).
+
+📖 Filosofía completa: **[docs/FILOSOFIA.md](docs/FILOSOFIA.md)**.
 
 ## 🧭 Cómo funciona
 
@@ -131,8 +184,13 @@ flowchart LR
 ├── scripts/
 │   └── setup-tools.sh          instalación sin sudo de herramientas y modelos
 ├── assets/
-│   └── banner.svg              portada del proyecto
-├── docs/                       diseño, filosofía, matemáticas y mediciones
+│   ├── banner.svg              portada del proyecto
+│   ├── blood.svg               logo de Blood
+│   └── progress.svg            barra de progreso del proyecto
+├── docs/
+│   ├── PROGRESO.md             guía de avance y continuación para terceros
+│   ├── FILOSOFIA.md            principios del proyecto
+│   └── ...                     diseño, matemáticas, voz y mediciones
 ├── LICENSE                     MIT
 └── THIRD_PARTY_NOTICES.md      atribuciones y licencias
 ```
@@ -141,6 +199,7 @@ flowchart LR
 
 | Documento | Contenido |
 |---|---|
+| [docs/PROGRESO.md](docs/PROGRESO.md) | **Empieza aquí si quieres continuar:** hecho, en curso, pendiente y cómo seguir. |
 | [docs/DISENO.md](docs/DISENO.md) | Diseño completo: arquitectura, núcleo probabilístico, fases y decisiones. |
 | [docs/FILOSOFIA.md](docs/FILOSOFIA.md) | Principios: el mono con editor, ELIZA, honestidad, «no sé». |
 | [docs/MATEMATICAS.md](docs/MATEMATICAS.md) | Algoritmos y límites: Bayes, Thompson, coseno, entropía. |
@@ -162,6 +221,19 @@ flowchart LR
 - [ ] **Acciones seguras** — lanzador de apps sin shell y puente con `opencode run` (sin `--auto`).
 - [ ] **Producto** — configuración TOML, CLI de memoria, servicio systemd de usuario y CI.
 
+Detalle de cada tarea y su criterio de terminado en **[docs/PROGRESO.md](docs/PROGRESO.md)**.
+
+## 🤝 Cómo contribuir
+
+¿Te interesa el proyecto? Empieza por [docs/PROGRESO.md](docs/PROGRESO.md):
+
+1. Instala con `./scripts/setup-tools.sh` y comprueba que `blood check && blood lint && blood test` pasa.
+2. Lee [docs/FILOSOFIA.md](docs/FILOSOFIA.md) y las reglas de [docs/PROGRESO.md](docs/PROGRESO.md#-cómo-continuar-para-una-persona-tercera).
+3. Elige una tarea de la sección «En curso» o «Pensado», crea una rama y abre un cambio
+   pequeño con pruebas y documentación.
+4. Respeta lo esencial: **local, sin LLM/GPU en el camino crítico, honesta, privada y sin
+   shell dictado por voz**.
+
 ## 🔐 Privacidad y límites
 
 - **Local por diseño:** sin red, sin nube, sin LLM y sin GPU en el camino crítico.
@@ -178,4 +250,5 @@ flowchart LR
 Distribuida bajo licencia **MIT** (ver [LICENSE](LICENSE)). Las ideas, sintaxis y patrones
 adaptados de otros proyectos están citados en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Piper es GPL-3.0 y se usa como programa
-externo, sin enlazar ni copiar su código.
+externo, sin enlazar ni copiar su código. El logo de Blood pertenece al proyecto
+[Blood](https://github.com/anomalyco/blood) (MIT).

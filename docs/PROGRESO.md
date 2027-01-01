@@ -1,0 +1,250 @@
+# Progreso y guía para continuar
+
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 40 %
+
+Nerivia es un proyecto pequeño y vivo. Esta guía existe para que cualquier persona
+(o una IA) sepa en pocos minutos **qué ya está hecho, qué está en curso y qué sigue**,
+sin tener que leer todo el diseño antes de empezar.
+
+<p align="center">
+  <img src="../assets/progress.svg" alt="Progreso del proyecto Nerivia: aproximadamente 40 por ciento" width="100%">
+</p>
+
+## Cómo leer esta guía
+
+| Símbolo | Significado |
+|---|---|
+| ✅ | Hecho y verificado (con pruebas o con uso real). |
+| 🟡 | Funciona, pero tiene huecos conocidos o falta probarlo más. |
+| ⬜ | Pensado y diseñado; todavía no está implementado. |
+
+El porcentaje global es un **promedio simple de las áreas**, solo para dar una idea
+visual del avance; no es una métrica exacta.
+
+## Estado en una vista
+
+| Área | Avance | Estado | Siguiente paso |
+|---|---:|:---:|---|
+| **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
+| **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
+| **Núcleo probabilístico** | 10 % | ⬜ Pensado | Implementar `text`, `features`, `classifier` y `router` en Blood. |
+| **Memoria y conocimiento** | 10 % | ⬜ Pensado | Pasar el boceto Python a Blood: alias, hechos y «no sé → enséñame». |
+| **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
+| **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
+
+## ✅ Hecho y verificado
+
+- [x] **Fase 0 completada:** análisis del equipo, elección de herramientas, Blood 0.0.27,
+      Python 3.12 en `~/.local/share/nerivia/venv`, modelos Vosk/Whisper/Piper.
+- [x] **Núcleo determinista en Blood:** `src/intents.blood` (plantillas de frase),
+      `src/nlg.blood` (gramática ponderada), `src/wake.blood` (`oye/hola/hey neri`) y
+      `src/voz.blood` (respuestas habladas). **19 tests** en Blood; `blood check`,
+      `blood lint` (0 avisos) y `blood test` (19/19) OK.
+- [x] **CLI de Blood:** `parse`, `say`, `wake`, `mic`, `run` y `diagnose` en `main.blood`.
+- [x] **Instalador local sin `sudo`:** `scripts/setup-tools.sh` instala Blood, `uv`,
+      Python 3.12, dependencias fijadas y modelos en `~/.local/share/nerivia/`.
+- [x] **Helper de voz:** `tools/nerivia_voice.py` captura con `pw-record`, descarta la
+      saturación inicial del micrófono, propone candidatos con Vosk, verifica con Whisper
+      `tiny`, habla con Piper + `pw-play`, habla JSONL con Blood y se limpia tras hablar
+      para no despertarse con su propia voz.
+- [x] **Probado en vivo con voz real:** con micrófono de audífonos con cable se reconoció
+      «Oye Neri» en 3 de 3 llamadas y Nerivia respondió «¿Sí? Dime.» (Whisper `tiny`
+      confianza 0,50–0,59). Mediciones y límites en
+      [PROTOTIPO-VOZ.md](PROTOTIPO-VOZ.md).
+- [x] **Boceto Python:** `prototipo/nerivia_mono.py` con ELIZA, red de seguridad de
+      crisis y muestreo de Thompson; pruebas en `prototipo/test_nerivia.py`.
+- [x] **Grabador de voz real:** `tools/record_voice.py` (20 llamadas + 20 frases
+      parecidas, en silencio y con música; WAV fuera del repo).
+- [x] **Documentación:** filosofía, diseño completo, matemáticas, prototipo de voz,
+      voz del dueño, análisis del PC, OSS y guía para IA en `docs/`.
+- [x] **Publicación:** repo público
+      [Vulpentag/nerivia-assistant](https://github.com/Vulpentag/nerivia-assistant) con
+      licencia MIT, atribuciones, descripción, temas y README con portada.
+
+## 🟡 En curso: qué sigue, en orden
+
+### 1. Cerrar el prototipo de voz (prioridad alta)
+
+**Qué falta**
+
+1. **Negativas reales:** «oye nada», «hola clara», frases parecidas, a media voz, con
+   ruido y con música. Confirmar que Whisper no acepta falsos positivos tras quitar
+   «nada» de la gramática de Vosk.
+2. **«Hey neri»:** con voz real Whisper `tiny` confundió «hey» con la frase de wake.
+   Probar `--verify-model base` o ajustar la normalización/verificación.
+3. **Capturar la orden después del wake:** hoy Nerivia solo responde «¿Sí? Dime.» y no
+   escucha la orden siguiente. Hace falta bucle de escucha tras el wake y dictado con
+   `faster-whisper base`.
+4. **Elegir bien el micrófono:** al reconectar audífonos, PipeWire puede volver al
+   micrófono interno (en el Acer de desarrollo no capta sonido). Avisar o elegir la
+   entrada con señal.
+5. **Medir latencia** de punta a punta y documentarla.
+
+**Archivos clave:** `tools/nerivia_voice.py`, `src/wake.blood`, `src/voz.blood`,
+`main.blood`, `tools/test_nerivia_voice.py`, `docs/PROTOTIPO-VOZ.md`.
+
+**Cómo probar**
+
+```sh
+blood run -- wake "Oye Neri"
+blood run -- diagnose
+blood run -- run --debug
+~/.local/share/nerivia/venv/bin/python tools/test_nerivia_voice.py
+```
+
+**Criterio de terminado:** negativas sin falsos positivos, «Hey Neri» aceptado, una
+orden corta («abre Firefox») capturada después del wake y documentada en
+`docs/PROTOTIPO-VOZ.md`.
+
+### 2. Iniciar el núcleo probabilístico en Blood
+
+**Qué falta:** `text`, `features`, `classifier` y `router` en `src/` siguiendo
+[docs/DISENO.md](DISENO.md) y [docs/MATEMATICAS.md](MATEMATICAS.md): features
+hasheadas, Naive Bayes online + plantillas, softmax y router de especialistas, con
+tests en Blood.
+
+**Criterio de terminado:** una frase desconocida se enruta con probabilidades,
+los tests pasan y el diseño explica cómo se actualiza con cada corrección del usuario.
+
+### 3. Memoria y «no sé → enséñame»
+
+**Qué falta:** pasar el boceto Python a Blood: memoria local en JSON/JSONL, alias de
+apps, hechos enseñados, flujo «No lo sé. ¿Me lo enseñas?», borrado/olvido y registro
+auditable. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
+
+**Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
+sesión y poder borrarlo con confirmación.
+
+## ⬜ Lo que tenemos pensado hacer
+
+### Fase 1 · Núcleo probabilístico
+
+- `src/features.blood`: vector hash de features de texto.
+- `src/classifier.blood`: Naive Bayes online, plantillas y softmax.
+- `src/router.blood`: router de especialistas y decisión por puntuación.
+- Tests con frases reales del usuario y frases desconocidas.
+
+### Fase 2 · Memoria, conocimiento y conversación
+
+- `memory`, `knowledge`, `reflection`, `learner`, `style` y `dialogue`.
+- Persistencia local (JSON/JSONL legible; binario solo si se decide y se mide).
+- «No sé» honesto, enseñanza guiada, reflejo estilo ELIZA, pesos que aprenden con
+  recompensas, olvido gradual.
+
+### Fase 3 · Voz y acciones seguras
+
+- Dictado de órdenes después del wake y búsqueda/confirmación de resultados.
+- Lanzador de apps en **lista cerrada** (sin shell dictado por voz).
+- Puente con OpenCode: `opencode run --format json --session <id> "<prompt>"`, en el
+  proyecto, **sin `--auto` por defecto** y con confirmación por teclado/clic.
+- Confirmación explícita para acciones delicadas y para borrar memoria.
+
+### Fase 4 · Producto
+
+- `~/.config/nerivia/config.toml` (apps, voces, teléfonos de ayuda, permisos).
+- CLI de memoria (`nerivia memory list|teach|forget|export`).
+- Servicio systemd de usuario y bucle de voz continuo.
+- Logs comprensibles y modo diagnóstico estable.
+
+### Fase 5 · Publicación y calidad
+
+- CI con `blood check`, `blood lint` y `blood test` en GitHub Actions.
+- Ejemplos de uso, release **v0.1** y entrada en `awesome-blood`.
+- Medir y documentar rendimiento en hardware modesto.
+
+### Ideas opcionales / aparcadas
+
+- **Voz del dueño** como filtro de confianza (nunca como llave de seguridad): propuesta
+  en [VOZ-DUENO.md](VOZ-DUENO.md).
+- **Modo música/gestos** (dos aplausos + palma abierta o «T», sin guardar imágenes):
+  prototipo en la rama local `prototipo/gestos`, sin fusionar; faltan manos y música
+  reales (en esa rama está `docs/EXPERIMENTO-GESTOS.md`).
+- **Soporte de modelo** (backend de probabilidades/lenguaje enchufable): otra versión;
+  formato sin decidir, no se implementa aquí.
+- **Redmi 9A como micrófono** con `scrcpy --audio-source=mic` y sink/monitor virtual de
+  PipeWire: idea sin probar.
+- **Micrófono interno del Acer Aspire A315-42:** investigar quirk `alc255-acer` o fallo
+  físico; el micrófono de audífonos con cable es la entrada preferida actual.
+
+## 🧭 Cómo continuar (para una persona tercera)
+
+### 1. Preparar el entorno
+
+```sh
+git clone https://github.com/Vulpentag/nerivia-assistant.git
+cd nerivia
+./scripts/setup-tools.sh
+export PATH="$HOME/.local/bin:$HOME/.blood/bin:$PATH"
+blood check && blood lint && blood test
+```
+
+Para el micrófono se usa PipeWire (`pw-record`, `pw-play`). Detalles y solución de
+problemas en [PROTOTIPO-VOZ.md](PROTOTIPO-VOZ.md) y [ANALISIS-PC.md](ANALISIS-PC.md).
+
+### 2. Leer en este orden
+
+1. [FILOSOFIA.md](FILOSOFIA.md) — qué es Nerivia, qué no es y sus principios.
+2. Este archivo — qué está hecho y qué sigue.
+3. [DISENO.md](DISENO.md) — arquitectura, fases y decisiones.
+4. [PROTOTIPO-VOZ.md](PROTOTIPO-VOZ.md) — cómo funciona la voz hoy.
+5. [PARA-IA.md](PARA-IA.md) — resumen operativo para continuar con una IA.
+
+### 3. Reglas del proyecto
+
+- **Local y ligero:** sin nube, sin LLM y sin GPU en el camino crítico. Helpers Python
+  externos solo para audio/STT/TTS.
+- **Honestidad:** si no sabe, lo dice y pregunta; no finge ser humana.
+- **Privacidad:** no guardar audio, imágenes ni vídeo; datos y pesos en local y
+  borrables.
+- **Seguridad:** sin shell arbitraria dictada por voz; acciones en lista cerrada;
+  confirmación para lo delicado.
+- **Crisis con cuidado:** la red de seguridad actual es una lista de expresiones;
+  requiere revisión con formación en salud mental y confirmar país/teléfonos.
+- **Cambios pequeños y verificables:** un cambio por vez, con prueba y documentación.
+
+### 4. Flujo de trabajo
+
+```sh
+# Crear una rama para el experimento o función
+git switch -c prototipo/mi-cambio
+
+# Editar y probar
+blood check && blood lint && blood test
+
+# Confirmar y subir
+git add -A
+git commit -m "Describir el cambio"
+git push -u origin prototipo/mi-cambio
+```
+
+`main` debe quedar siempre verde y con la documentación coherente. Las ramas
+experimentales (como `prototipo/gestos`) no se fusionan hasta tener datos reales.
+
+### 5. Dónde tocar según la tarea
+
+| Tarea | Archivos principales | Verificación |
+|---|---|---|
+| Plantillas de órdenes | `src/intents.blood`, `main.blood` | `blood test` |
+| Respuestas habladas / NLG | `src/nlg.blood`, `src/voz.blood` | `blood test` |
+| Wake por texto | `src/wake.blood` | `blood test` |
+| Wake por voz / audio | `tools/nerivia_voice.py`, `tools/test_nerivia_voice.py` | `tools/test_nerivia_voice.py`, `blood run -- run --debug` |
+| Núcleo probabilístico | nuevo `src/features.blood`, `classifier.blood`, `router.blood` | `blood test` + documentos |
+| Memoria / conocimiento | nuevo `src/memory.blood`, `knowledge.blood` | `blood test` + prueba manual |
+| Acciones / OpenCode | nuevos `src/actions.blood` o `tools/` | pruebas sin red y con confirmación |
+| Documentación / diseño | `README.md`, `docs/` | revisar enlaces y coherencia |
+
+### 6. Antes de dar algo por terminado
+
+- [ ] `blood check` OK, `blood lint` sin avisos y `blood test` en verde.
+- [ ] Pruebas del helper (`tools/test_nerivia_voice.py`) y del boceto Python OK si se tocaron.
+- [ ] Sin audio, modelos, rutas personales ni secretos dentro del repo.
+- [ ] Documentación actualizada (README, `docs/PROTOTIPO-VOZ.md` o `docs/PROGRESO.md`).
+- [ ] Si cambia el estado de una fase, actualizar la tabla de progreso y
+      `assets/progress.svg`.
+
+## ❓ Decisiones abiertas
+
+Están en [DISENO.md §19–§20](DISENO.md): Thompson vs Hedge, JSON/JSONL vs binario,
+permisos de OpenCode, orden fino de las fases, olvido/recompensas, cómo calcular la
+confianza del dictado, contrato del clasificador, entropía, hábitos, búfer de audio,
+protocolo helper–Blood, ELIZA completo y números de ayuda de crisis.

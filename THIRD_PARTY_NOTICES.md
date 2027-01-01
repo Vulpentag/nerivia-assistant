@@ -52,7 +52,13 @@ sintaxis y patrones adaptados de otros proyectos.
 | Piper (piper1-gpl) | GPL-3.0-or-later | https://github.com/OHF-Voice/piper1-gpl |
 | OpenCode | MIT | https://github.com/anomalyco/opencode |
 | PipeWire | MIT | https://gitlab.freedesktop.org/pipewire/pipewire |
-| Blood | ver repositorio | https://github.com/anomalyco/blood |
+| Blood | MIT | https://github.com/anomalyco/blood |
 
 Los modelos de voz descargados (Whisper, Vosk, Piper) tienen sus propias
 licencias; consulte cada origen antes de redistribuirlos.
+
+## Logotipos y gráficos
+
+- `assets/blood.svg`: logo de [Blood](https://github.com/anomalyco/blood), proyecto
+  bajo licencia MIT. Se usa para identificar el lenguaje en que esta escrita Nerivia.
+- `assets/banner.svg` y `assets/progress.svg`: graficos propios de Nerivia, bajo MIT.

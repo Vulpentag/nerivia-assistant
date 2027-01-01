@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-label="Progreso del proyecto Nerivia: aproximadamente 40 por ciento">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1020"/>
+      <stop offset="0.55" stop-color="#17143a"/>
+      <stop offset="1" stop-color="#0b3b3c"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="0.5" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#34d399"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.15" cy="0.1" r="0.7">
+      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.9" cy="0.95" r="0.65">
+      <stop offset="0" stop-color="#14b8a6" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#14b8a6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="600" rx="28" fill="url(#bg)"/>
+  <rect width="1200" height="600" rx="28" fill="url(#glow)"/>
+  <rect width="1200" height="600" rx="28" fill="url(#glow2)"/>
+
+  <text x="60" y="78" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="36" font-weight="700" fill="#ffffff">Progreso del proyecto</text>
+  <text x="60" y="110" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="18" fill="#94a3b8">Estado orientativo · actualizado el 1-1-2027 · detalle en docs/PROGRESO.md</text>
+  <text x="1140" y="92" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="58" font-weight="700" fill="url(#accent)">≈ 40 %</text>
+
+  <!-- Barra global -->
+  <rect x="60" y="142" width="1080" height="30" rx="15" fill="#ffffff" fill-opacity="0.10"/>
+  <rect x="60" y="142" width="432" height="30" rx="15" fill="url(#accent)"/>
+  <circle cx="492" cy="157" r="9" fill="#ffffff" fill-opacity="0.85"/>
+  <text x="60" y="204" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="18" fill="#cbd5e1">Fase 0 completada · prototipo de voz funcionando en vivo · aprendizaje y memoria en diseño</text>
+
+  <!-- Tarjeta 1 -->
+  <g>
+    <rect x="60" y="236" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="84" y="272" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Fase 0 · Base, herramientas y docs</text>
+    <text x="556" y="272" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#34d399">100 %</text>
+    <rect x="84" y="286" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
+    <rect x="84" y="286" width="472" height="9" rx="4.5" fill="#34d399"/>
+    <text x="84" y="314" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">Completado · Núcleo Blood, instalador, documentación y repo público.</text>
+  </g>
+
+  <!-- Tarjeta 2 -->
+  <g>
+    <rect x="620" y="236" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="644" y="272" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Prototipo de voz</text>
+    <text x="1116" y="272" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#38bdf8">80 %</text>
+    <rect x="644" y="286" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
+    <rect x="644" y="286" width="377.6" height="9" rx="4.5" fill="#38bdf8"/>
+    <text x="644" y="314" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">En curso · wake y TTS probados en vivo; faltan negativas y órdenes.</text>
+  </g>
+
+  <!-- Tarjeta 3 -->
+  <g>
+    <rect x="60" y="346" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="84" y="382" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Núcleo probabilístico</text>
+    <text x="556" y="382" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#a78bfa">10 %</text>
+    <rect x="84" y="396" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
+    <rect x="84" y="396" width="47.2" height="9" rx="4.5" fill="#a78bfa"/>
+    <text x="84" y="424" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">Pensado · diseñado; siguiente: features, Bayes y router en Blood.</text>
+  </g>
+
+  <!-- Tarjeta 4 -->
+  <g>
+    <rect x="620" y="346" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="644" y="382" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Memoria y conocimiento</text>
+    <text x="1116" y="382" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#a78bfa">10 %</text>
+    <rect x="644" y="396" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
+    <rect x="644" y="396" width="47.2" height="9" rx="4.5" fill="#a78bfa"/>
+    <text x="644" y="424" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">Pensado · diseñado y bosquejado en Python; falta «no sé → enséñame».</text>
+  </g>
+
+  <!-- Tarjeta 5 -->
+  <g>
+    <rect x="60" y="456" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="84" y="492" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Voz + acciones seguras</text>
+    <text x="556" y="492" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#fbbf24">30 %</text>
+    <rect x="84" y="506" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
+    <rect x="84" y="506" width="141.6" height="9" rx="4.5" fill="#fbbf24"/>
+    <text x="84" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">En curso · wake/TTS listos; faltan captura de orden, apps y OpenCode.</text>
+  </g>
+
+  <!-- Tarjeta 6 -->
+  <g>
+    <rect x="620" y="456" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
+    <text x="644" y="492" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Producto y publicación</text>
+    <text x="1116" y="492" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#fb923c">25 %</text>
+    <rect x="644" y="506" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
+    <rect x="644" y="506" width="118" height="9" rx="4.5" fill="#fb923c"/>
+    <text x="644" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">En curso · repo, README y licencia; faltan config, systemd y CI.</text>
+  </g>
+
+  <text x="60" y="582" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        font-size="13" fill="#64748b">El porcentaje global es un promedio simple de las áreas, solo como orientación visual.</text>
+</svg>
