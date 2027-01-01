@@ -83,7 +83,7 @@ struct GltfAnimation {
 
 @derive(std.Json)
 struct GltfDoc {
-    asset: GltfAsset = GltfAsset {}
+    asset: Option<GltfAsset> = .None
     accessors: Vec<GltfAccessor> = Vec.new()
     meshes: Vec<GltfMesh> = Vec.new()
     nodes: Vec<GltfNode> = Vec.new()
@@ -265,7 +265,25 @@ fn analyze_doc(doc: GltfDoc, bytes: u64, format: str, profile_name: str) -> Repo
 pub fn analyze_gltf_text(text: str, file_bytes: u64, profile: str) -> Report {
     let doc = match try { std.json.decode<GltfDoc>(text)? } {
         .Ok(d) => d,
-        .Err(_) => GltfDoc {},
+        .Err(_) => {
+            let problems = Vec.new<str>()
+            problems.push("no se pudo decodificar el texto como glTF".clone())
+            return Report {
+                profile: profile.clone(),
+                bytes: file_bytes,
+                format: "gltf".clone(),
+                triangles: 0,
+                vertices: 0,
+                meshes: 0,
+                nodes: 0,
+                materials: 0,
+                textures: 0,
+                images: 0,
+                animations: 0,
+                draw_calls: 0,
+                problems,
+            }
+        }
     }
     analyze_doc(doc, file_bytes, "gltf".clone(), profile)
 }
@@ -352,7 +370,7 @@ test "analiza triangulos, atributos y llamadas de dibujo de un gltf" {
 }
 
 test "sin indices calcula triangulos con POSITION y detecta excesos" {
-    let json = "{\"accessors\":[{\"count\":120000}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"textures\":[1,2,3,4,5,6,7],\"animations\":[{},{},{}]}"
+    let json = "{\"asset\":{\"version\":\"2.0\"},\"accessors\":[{\"count\":120000}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"textures\":[{\"source\":0},{\"source\":1},{\"source\":2},{\"source\":3},{\"source\":4},{\"source\":5},{\"source\":6}],\"animations\":[{\"name\":\"\"},{\"name\":\"\"},{\"name\":\"\"}],\"images\":[{\"uri\":\"\"}]}"
     let r = analyze_gltf_text(json, 20 * 1024 * 1024, "movil")
     assert r.triangles == 40_000
     assert r.problems.len() >= 4

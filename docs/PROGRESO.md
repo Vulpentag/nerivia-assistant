@@ -7,7 +7,7 @@ Nerivia es un proyecto pequeño y vivo. Esta guía existe para que cualquier per
 sin tener que leer todo el diseño antes de empezar.
 
 <p align="center">
-  <img src="../assets/progress.svg" alt="Progreso del proyecto Nerivia: aproximadamente 40 por ciento" width="100%">
+  <img src="../assets/svg/progress.svg" alt="Progreso del proyecto Nerivia: aproximadamente 40 por ciento" width="100%">
 </p>
 
 ## Cómo leer esta guía
@@ -240,7 +240,7 @@ experimentales (como `prototipo/gestos`) no se fusionan hasta tener datos reales
 - [ ] Sin audio, modelos, rutas personales ni secretos dentro del repo.
 - [ ] Documentación actualizada (README, `docs/PROTOTIPO-VOZ.md` o `docs/PROGRESO.md`).
 - [ ] Si cambia el estado de una fase, actualizar la tabla de progreso y
-      `assets/progress.svg`.
+      `assets/svg/progress.svg`.
 
 ## ❓ Decisiones abiertas
 
