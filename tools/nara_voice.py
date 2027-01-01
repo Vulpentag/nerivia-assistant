@@ -38,13 +38,22 @@ SAMPLE_RATE = 16000
 CHANNELS = 1
 CHUNK_BYTES = 3200  # 100 ms de PCM s16 mono a 16 kHz
 BUFFER_SECONDS = 2.4
+# Al abrir algunos micrófonos (p. ej. audífonos con cable) el ADC satura
+# durante unos segundos. Se descartan los bloques iniciales saturados antes de
+# alimentar a Vosk para que la frase no se pierda entre basura.
+SETTLE_MAX_SECONDS = 8.0
+SETTLE_MAX_CLIP_FRACTION = 0.02
+SETTLE_MAX_ABS_MEAN = 0.08
+SETTLE_MAX_RMS = 0.25
 
 WAKE_PHRASES = ("oye nara", "hola nara", "hey nara")
 PREFIXES = ("oye", "hola", "hey")
 # Competidores para que la gramática cerrada de Vosk no convierta cualquier
-# «oye ...» en «oye nara». Aun así hace falta la verificación de Whisper.
+# «oye ...» en «oye nara». No incluir «nada»: con voz real el modelo pequeño
+# confundía «nara» con «nada» y se perdían las llamadas. Aun así hace falta la
+# verificación de Whisper sobre el audio reciente.
 COMPETITOR_WORDS = (
-    "nada", "clara", "cara", "mara", "narra", "nariz", "naranja",
+    "clara", "cara", "mara", "narra", "nariz", "naranja",
     "manana", "sara", "maria", "nara",
 )
 DEFAULT_VOICE = "es_ES-sharvard-medium.onnx"
@@ -90,6 +99,29 @@ def build_wake_grammar() -> str:
                 phrases.append(phrase)
     phrases.append("[unk]")
     return json.dumps(phrases, ensure_ascii=False)
+
+
+def audio_piece_stats(data: bytes) -> tuple[float, float, float]:
+    """Devuelve (rms, fracción saturada, media) de un bloque PCM s16."""
+    import numpy as np
+
+    if len(data) < 2:
+        return 0.0, 0.0, 0.0
+    usable = len(data) - (len(data) % 2)
+    pcm = np.frombuffer(data[:usable], dtype="<i2").astype(np.float32) / 32768.0
+    if len(pcm) == 0:
+        return 0.0, 0.0, 0.0
+    rms = float(np.sqrt(np.mean(pcm * pcm)))
+    clipped = float(np.mean((pcm >= 0.999) | (pcm <= -0.999)))
+    return rms, clipped, float(np.mean(pcm))
+
+
+def is_settled_piece(data: bytes) -> bool:
+    """True si el bloque no está saturado ni desplazado por continua."""
+    rms, clipped, mean = audio_piece_stats(data)
+    return (clipped <= SETTLE_MAX_CLIP_FRACTION
+            and abs(mean) <= SETTLE_MAX_ABS_MEAN
+            and rms <= SETTLE_MAX_RMS)
 
 
 def emit_event(event: str, *, text: str = "", vosk: str = "",
@@ -376,12 +408,14 @@ class Listener:
 
     def __init__(self, *, verify_model: str = "tiny", voice: str | None = None,
                  target: str | None = None, input_wav: Path | None = None,
-                 play: bool = True, buffer_seconds: float = BUFFER_SECONDS) -> None:
+                 play: bool = True, buffer_seconds: float = BUFFER_SECONDS,
+                 debug: bool = False) -> None:
         self.verify_model_name = verify_model
         self.voice = voice
         self.target = target
         self.input_wav = input_wav
         self.play = play
+        self.debug = debug
         self.max_samples = int(buffer_seconds * SAMPLE_RATE)
         self.buffer: deque = deque()
         self.buffer_samples = 0
@@ -472,9 +506,15 @@ class Listener:
             return
         self._handle_vosk_text(str(result.get("text", "")))
 
+    def _debug(self, message: str) -> None:
+        if self.debug:
+            print(f"[debug] {message}", file=sys.stderr, flush=True)
+
     def _handle_vosk_text(self, raw_text: str) -> None:
         vosk_text = normalize_text(raw_text)
-        if not is_wake_candidate(vosk_text):
+        candidate = is_wake_candidate(vosk_text)
+        self._debug(f"vosk fin='{vosk_text}' candidato={'si' if candidate else 'no'}")
+        if not candidate:
             return
         audio = self._recent_audio()
         if len(audio) == 0:
@@ -512,6 +552,10 @@ class Listener:
                            message="reproducido" if self.play else "sin reproducir")
             except Exception as exc:  # noqa: BLE001
                 emit_event("error", text=text, message=f"say: {exc}")
+            if self.capture.proc is not None:
+                # No alimentar a Vosk con la propia voz ni con audio viejo.
+                self.capture.drain()
+                self.reset_audio()
         return True
 
     def _drain_commands(self, commands: "queue.Queue[dict]") -> tuple[bool, bool]:
@@ -532,10 +576,62 @@ class Listener:
                     keep_going = False
         return keep_going, eof
 
+    def _calibrate_live(self, commands: "queue.Queue[dict]") -> tuple[bool, bytes]:
+        """Descarta la saturación inicial del micrófono.
+
+        Devuelve (seguir, bytes_sobrantes). Si el micrófono se estabiliza,
+        empieza a alimentar a Vosk justo después de ese punto.
+        """
+        started = time.monotonic()
+        pending = b""
+        last_log = started
+        while True:
+            keep, eof = self._drain_commands(commands)
+            if not keep or eof:
+                return False, b""
+            elapsed = time.monotonic() - started
+            if elapsed >= SETTLE_MAX_SECONDS:
+                emit_event(
+                    "error",
+                    message=(
+                        f"micrófono saturado tras {elapsed:.1f} s; "
+                        "revisa la entrada de PipeWire"))
+                self._debug(f"calibración agotada tras {elapsed:.1f} s")
+                return True, pending
+            data, alive = self.capture.read(0.05)
+            if not alive:
+                code = self.capture.proc.poll() if self.capture.proc else None
+                emit_event("error", message=f"pw-record terminó (código {code})")
+                return False, b""
+            if not data:
+                continue
+            pending += data
+            while len(pending) >= CHUNK_BYTES:
+                piece, pending = pending[:CHUNK_BYTES], pending[CHUNK_BYTES:]
+                rms, clipped, mean = audio_piece_stats(piece)
+                now = time.monotonic()
+                if self.debug and now - last_log >= 0.5:
+                    last_log = now
+                    self._debug(
+                        f"calibrando {elapsed:.1f}s "
+                        f"rms={20.0 * math.log10(max(rms, 1e-9)):.1f}dB "
+                        f"clip={clipped * 100.0:.0f}% media={mean:+.2f}")
+                if is_settled_piece(piece):
+                    self._debug(f"micrófono estabilizado en {elapsed:.1f} s")
+                    return True, pending
+
     def run_live(self, commands: "queue.Queue[dict]") -> None:
         self.capture.start()
-        emit_event("ready", message=f"verify={self.verify_model_name} source=mic")
+        self._debug("captura iniciada")
         try:
+            keep, pending = self._calibrate_live(commands)
+            if not keep:
+                return
+            emit_event("ready", message=f"verify={self.verify_model_name} source=mic")
+            if pending:
+                self.feed(pending)
+            last_level = time.monotonic()
+            debug_audio = b""
             while True:
                 keep, eof = self._drain_commands(commands)
                 if not keep or eof:
@@ -547,6 +643,15 @@ class Listener:
                     break
                 if data:
                     self.feed(data)
+                    if self.debug:
+                        debug_audio = (debug_audio + data)[-32000:]
+                        now = time.monotonic()
+                        if now - last_level >= 1.0:
+                            last_level = now
+                            rms, clipped, mean = audio_piece_stats(debug_audio)
+                            self._debug(
+                                f"nivel rms={20.0 * math.log10(max(rms, 1e-9)):.1f}dB "
+                                f"clip={clipped * 100.0:.1f}% media={mean:+.2f}")
         finally:
             self.capture.stop()
 
@@ -583,7 +688,7 @@ def cmd_listen(args: argparse.Namespace) -> int:
         listener = Listener(
             verify_model=args.verify_model, voice=args.voice,
             target=args.target, input_wav=input_wav, play=not args.no_play,
-            buffer_seconds=args.buffer_seconds,
+            buffer_seconds=args.buffer_seconds, debug=args.debug,
         )
         listener.load()
     except RuntimeError as exc:
@@ -827,6 +932,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="ventana de audio para verificar (defecto: 2.4 s)")
     listen.add_argument("--linger-ms", type=int, default=1200,
                         help="espera tras --input-wav para órdenes (defecto: 1200)")
+    listen.add_argument("--debug", action="store_true",
+                        help="diagnóstico por stderr (calibración, nivel, Vosk)")
     listen.set_defaults(func=cmd_listen)
 
     speak = sub.add_parser("speak", help="decir un texto con Piper + pw-play")

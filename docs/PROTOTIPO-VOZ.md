@@ -7,9 +7,14 @@ con voz humana real.
 ## Qué hace
 
 1. El helper `tools/nara_voice.py` captura el micrófono con `pw-record`
-   (PCM s16 mono a 16 kHz, sin guardar audio).
+   (PCM s16 mono a 16 kHz, sin guardar audio). Al arrancar descarta los
+   bloques iniciales saturados (calibración de hasta 8 s) antes de alimentar
+   a Vosk: algunos micrófonos, como los audífonos con cable, saturan el ADC
+   durante 2–4 s al abrirse.
 2. Vosk escucha en continuo con una gramática de frases de dos palabras
    (`oye nara`, `hola nara`, `hey nara`), competidores parecidos y `[unk]`.
+   «nada» no está entre los competidores: con voz real Vosk confundía «nara»
+   con «nada» y se perdían las llamadas; Whisper sigue siendo el verificador.
 3. Si Vosk propone un candidato, el helper verifica la ventana reciente con
    Whisper `tiny` y envía un evento JSONL al núcleo Blood.
 4. **Blood decide**: `src/wake.blood` exige la frase de wake como palabras
@@ -31,8 +36,29 @@ blood run -- wake "Oye Nara"          # wake: oye nara / respuesta: ¿Sí? Dime.
 blood run -- wake "Oye nada"          # sin wake
 blood run -- mic                      # 3 s de micrófono: RMS y pico en dBFS
 blood run -- run                      # escuchar de verdad; di «Oye Nara»
+blood run -- run --debug              # además muestra calibración, nivel y Vosk
 blood run -- diagnose                 # 6 s: niveles por bloque, Vosk y Whisper
 ```
+
+### Micrófono y audífonos
+
+En este Acer Aspire A315-42 el **micrófono interno no capta sonido** (se
+midió plano en −34,4 dBFS durante 15 s de aplausos). El micrófono de los
+audífonos con cable sí funciona; para seleccionarlo y dejar margen sin
+saturación:
+
+```sh
+pactl set-source-port alsa_input.pci-0000_05_00.6.analog-stereo \
+  analog-input-headset-mic
+wpctl set-volume @DEFAULT_SOURCE@ 0.45
+pactl list sources | grep -E 'Active Port|analog-input'
+```
+
+Si se desconectan y reconectan los audífonos, PipeWire puede volver al
+micrófono interno; hay que revisar que `Active Port` siga siendo
+`analog-input-headset-mic` (o elegirlo en la configuración de sonido). La
+salida por audífonos (`analog-output-headphones`) fue la que permitió oír la
+respuesta de Nara.
 
 Si `run` no reconoce la voz, `diagnose` sirve para separar micrófono,
 reconocimiento y verificación:
@@ -89,8 +115,8 @@ Eventos del helper por stdout (una línea JSON por evento):
 ```
 
 Al cerrarse stdin (por ejemplo, si Blood termina), el helper deja de escuchar
-y cierra `pw-record`. Mientras habla, corta la captura y la reinicia después
-para no oírse a sí mismo.
+y cierra `pw-record`. Al terminar de hablar descarta el audio acumulado y
+reinicia el reconocedor para no oírse a sí mismo.
 
 ## Privacidad y límites
 
@@ -106,34 +132,58 @@ para no oírse a sí mismo.
 
 - `blood check` OK, `blood lint` 0 avisos, `blood test` 19/19 (13 anteriores +
   4 de wake + 2 de voz).
-- `tools/test_nara_voice.py`: normalización, gramática Vosk, WAV a 16 kHz y TTS
-  sin reproducir, OK.
-- Micrófono del portátil (`blood run -- mic`): la fuente predeterminada de
-  PipeWire es la entrada analógica Ryzen, volumen 1.00; 2 s dieron RMS
-  −27,3 dBFS y pico −13,2 dBFS; 3 s dieron RMS −27,0 dBFS y pico −11,6 dBFS.
-  Hay señal; falta confirmar voz humana hablando.
+- `tools/test_nara_voice.py`: normalización, gramática Vosk, WAV a 16 kHz,
+  detección de saturación inicial y TTS sin reproducir, OK.
+- **Micrófono interno (no funciona):** con la fuente `analog-input-internal-mic`
+  se grabaron 15 s mientras el usuario aplaudía repetidamente; tras el clic
+  inicial el nivel quedó plano en −34,4 dBFS (picos de ruido −20 dB), sin
+  ningún aplauso. La ruta PipeWire estaba sin mute, volumen 1.00 y boost
+  interno al máximo. El equipo es un Acer Aspire A315-42 con Realtek ALC255.
+- **Micrófono de audífonos (funciona):** al cambiar a
+  `analog-input-headset-mic` se captó voz real (RMS ≈ −12 dBFS con volumen
+  1.00; se dejó el volumen de fuente en 0,45 para evitar saturación). Al abrir
+  la captura el ADC satura 2–4 s (clips al 100 % y continua ±1) y luego se
+  estabiliza; `_calibrate_live` descarta esos bloques y emite `ready` al
+  terminar la calibración.
+- **Gramática Vosk corregida:** con voz real y «nada» entre los competidores,
+  Vosk devolvía `oye nada` en las 5 llamadas y Blood nunca recibía candidato.
+  Sin «nada» en la gramática, Vosk devolvió `oye nara` en las 5 llamadas
+  (misma grabación de 56 s). Whisper `tiny` transcribió `Oye Nara.` con
+  confianza ≈ 0,55–0,63.
+- **Prueba en vivo completa (31-12-2026):** `blood run -- run --debug` con
+  micrófono de audífonos y salida por audífonos:
+  `[helper] listo` → `[oido] Oye Nara. · vosk: oye nara · confianza 0.5473`
+  → `Nara: ¿Sí? Dime.` → `[voz] ¿Sí? Dime.`; el usuario confirmó que escuchó
+  la respuesta por sus audífonos. También funcionó `Hola Nara.` (confianza
+  0.50); `hey nara` produjo el candidato Vosk pero Whisper transcribió
+  `Nara, eh Nara.` y Blood lo rechazó (comportamiento conservador esperado).
 - Prueba sintética con WAV de Piper (`es_ES-davefx-medium`, «Oye Nara»):
   Vosk propuso `oye nara`, Whisper `tiny` devolvió `Oye Nara.` (confianza
   heurística 0,53) y el flujo completo Blood + helper respondió «¿Sí? Dime.»
   en modo `--no-play`.
 - Con la voz `es_ES-sharvard-medium` el mismo WAV sintético hizo que Whisper
   `tiny` devolviera `Nara Nara.` y Blood lo rechazó: el audio sintético no
-  sustituye la prueba con voz real. Si el wake real falla con `tiny`, probar
-  `--verify-model base`.
-- Arranque en vivo del helper con micrófono real: `ready` sin errores; al
-  terminar Blood no quedaron procesos `nara_voice.py` ni `pw-record` colgados.
+  sustituye la prueba con voz real.
 - `diagnose --input-wav` con el WAV sintético `es_ES-davefx-medium` («Oye
   Nara»): RMS −17,9 dBFS, pico −0,2 dBFS; Vosk libre `hoy tiene era`; Vosk con
   gramática `oye nara` (candidato sí); Whisper `tiny` `Oye Nara.` (confianza
-  0,53). El comando funciona de punta a punta; falta la grabación humana.
+  0,53).
+- Al terminar las pruebas en vivo no quedaron procesos `nara_voice.py` ni
+  `pw-record` colgados.
 
 ## Lo que falta
 
-- Probar con voz humana real: «Oye Nara», «Hola Nara», «Hey Nara» y frases
-  parecidas que no deben activar. Primero `blood run -- diagnose --seconds 6
-  --save /tmp/opencode/nara-voz/mi-voz.wav` para ver si suben los niveles, si
-  Vosk propone candidato y si Whisper transcribe la frase.
-- Ajustar umbrales/verificador con esas grabaciones y medir latencia real.
+- Probar negativas reales: «oye nada», «hola clara», «oye nara» a media voz,
+  con ruido y con música, para confirmar que Whisper no acepta falsos positivos
+  al haber quitado «nada» de la gramática.
+- Revisar el rechazo de `hey nara` (Whisper `tiny` oyó `Nara, eh Nara.`);
+  probar `--verify-model base` o ajustar la normalización si se quiere cubrir
+  esa variante.
+- Mejorar la selección de fuente: al reconectar los audífonos PipeWire puede
+  volver al micrófono interno roto; Nara podría avisar o elegir
+  automáticamente la entrada que tenga señal.
+- Investigar el micrófono interno del Acer (posible quirk `alc255-acer` del
+  kernel o fallo físico) y confirmar si el altavoz interno funciona.
 - Capturar una orden después del wake (en este prototipo solo responde).
 - Integrar voz del dueño y la memoria cuando se cierren las decisiones del
   diseño.

@@ -34,7 +34,8 @@ def test_gramatica_de_vosk() -> None:
     for phrase in nv.WAKE_PHRASES:
         assert phrase in grammar, phrase
     assert "[unk]" in grammar
-    assert "oye nada" in grammar
+    assert "oye nada" not in grammar  # «nada» hacía que Vosk perdiera «nara»
+    assert "oye clara" in grammar
     assert "hola clara" in grammar
     assert "nara" not in grammar  # una sola palabra no despierta
     assert len(grammar) == len(set(grammar))
@@ -56,6 +57,15 @@ def test_wav_a_16k() -> None:
         assert pcm.dtype == np.int16
 
 
+def test_deteccion_de_saturacion_inicial() -> None:
+    assert not nv.is_settled_piece(b"\xff\x7f" * 1600)  # +1.0 saturado
+    assert not nv.is_settled_piece(b"\x00\x80" * 1600)  # -1.0 saturado
+    assert not nv.is_settled_piece(b"\x00\x40" * 1600)  # continua +0.5
+    assert nv.is_settled_piece(b"\x00\x00" * 1600)  # silencio
+    quiet = (np.sin(np.arange(1600) * 0.1) * 1000).astype("<i2")
+    assert nv.is_settled_piece(quiet.tobytes())
+
+
 def test_hablar_sin_reproducir() -> None:
     model = nv.voice_model_path()
     if not model.is_file():
@@ -74,6 +84,8 @@ def main() -> int:
     print("OK gramática Vosk")
     test_wav_a_16k()
     print("OK WAV a 16 kHz")
+    test_deteccion_de_saturacion_inicial()
+    print("OK saturación inicial")
     test_hablar_sin_reproducir()
     print("OK TTS sin reproducir")
     print("OK voz")

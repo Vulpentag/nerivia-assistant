@@ -7,9 +7,14 @@ prototipo Python `prototipo/nara_mono.py`, grabador `tools/record_voice.py` y do
 En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara.
 En la rama `prototipo/voz`: prototipo básico de voz (19 tests en Blood):
 `src/wake.blood`, `src/voz.blood`, `tools/nara_voice.py` y
-`tools/test_nara_voice.py`; escucha con Vosk/Whisper, responde con Piper y falta
-probar con voz humana real. El soporte de modelo queda para otra versión
-(formato sin decidir). Lo demás es propuesto.
+`tools/test_nara_voice.py`; escucha con Vosk/Whisper y responde con Piper.
+Probado en vivo con voz real el 31-12-2026 usando el **micrófono de audífonos
+con cable** (el micrófono interno del Acer Aspire A315-42 no capta sonido):
+Vosk detectó «oye nara» y «hola nara», Whisper `tiny` verificó y el usuario oyó
+la respuesta por audífonos. El helper descarta la saturación inicial del
+micrófono (2–4 s) y la gramática Vosk ya no incluye «nada» como competidor.
+Faltan negativas reales con ruido/música y revisar `hey nara`. El soporte de
+modelo queda para otra versión (formato sin decidir). Lo demás es propuesto.
 
 ## Sistema
 ```mermaid
@@ -52,7 +57,9 @@ flowchart LR
 - Cambia la decisión D10: requiere confirmación del equipo.
 
 ## Orden de trabajo
-1. Probar wake y dictado con voz real.
+1. Probar negativas de wake con voz real (silencio, ruido, música) y el dictado
+   posterior al wake; el micrófono interno del portátil no funciona, usar
+   audífonos con micrófono o entrada externa.
 2. "No sé, enséñame" con memoria.
 3. Clasificador, Thompson y hábitos, con tests.
 4. Voz y acciones.

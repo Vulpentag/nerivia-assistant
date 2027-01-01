@@ -53,21 +53,25 @@ siguientes fases.
 
 ## Prototipo de voz
 
-En la rama `prototipo/voz`, Nara ya responde a su nombre por voz con el
-micrófono del PC (detalles y límites en
-[docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md)):
+En la rama `prototipo/voz`, Nara ya responde a su nombre por voz; se probó en
+vivo con voz real usando el **micrófono de unos audífonos con cable** (el
+micrófono interno del Acer Aspire A315-42 no capta sonido). Detalles, límites y
+cómo elegir la entrada en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md):
 
 ```sh
 blood run -- mic          # medir 3 s de micrófono (RMS y pico en dBFS)
+blood run -- diagnose     # niveles, Vosk y Whisper en unos segundos
 blood run -- run          # escuchar y responder a «Oye Nara», «Hola Nara» o «Hey Nara»
+blood run -- run --debug  # igual, con calibración, nivel y Vosk por stderr
 ```
 
-El helper `tools/nara_voice.py` captura con `pw-record`, propone candidatos de
-wake con Vosk, verifica con Whisper `tiny` y habla con Piper + `pw-play`; el
-núcleo Blood (`src/wake.blood`, `src/voz.blood`) decide si el texto es el wake
-y qué responder. Todavía no ejecuta órdenes ni guarda audio. El **soporte de
-modelo** queda para otra versión: el formato aún no está decidido y no se
-implementa aquí.
+El helper `tools/nara_voice.py` captura con `pw-record`, descarta la saturación
+inicial del micrófono, propone candidatos de wake con Vosk, verifica con
+Whisper `tiny` y habla con Piper + `pw-play`; el núcleo Blood
+(`src/wake.blood`, `src/voz.blood`) decide si el texto es el wake y qué
+responder. Todavía no ejecuta órdenes ni guarda audio. El **soporte de modelo**
+queda para otra versión: el formato aún no está decidido y no se implementa
+aquí.
 
 ## Prototipo Python y experimentos
 
