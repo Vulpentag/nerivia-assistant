@@ -113,6 +113,6 @@ sobrescritura, corrección de campo, borrado lógico, rechazo de `write_mode`
 inválido y búsqueda normalizada. `src/nucleo.blood` y `src/chat.blood` añaden
 pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
-sesión. `blood test` ejecuta todo junto (**106 pruebas**), incluyendo
+sesión. `blood test` ejecuta todo junto (**108 pruebas**), incluyendo
 `src/knowledge.blood`, `src/profile.blood` y los flujos de enseñanza y alias en
 `src/chat.blood`.

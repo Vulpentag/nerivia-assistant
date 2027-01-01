@@ -70,9 +70,10 @@ borrar.
 - 📚 **Conocimiento enseñado (`knowledge.jsonl`):** cuando Nerivia no sabe una
   pregunta factual dice «No lo sé. ¿Me lo enseñas?» y guarda la respuesta con
   permisos `600`; la recupera después en el chat. Se corrige y borra con
-  líneas nuevas desde `nerivia conocimiento`. «Olvida lo que sabes de mí»
-  pide confirmación y borra memoria, conocimiento y perfil de forma permanente
-  (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
+  líneas nuevas desde `nerivia conocimiento` o desde el chat («no es eso, es
+  X», «olvida eso»). «Olvida lo que sabes de mí» pide confirmación y borra
+  memoria, conocimiento y perfil de forma permanente (ver
+  [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
 - 👤 **Perfil y alias de apps (`profile.json`):** si pides abrir una app con un
   nombre desconocido, pregunta «¿Qué aplicación es?», guarda el alias con
   permisos `600` y lo resuelve en turnos posteriores. Aún no lanza apps reales

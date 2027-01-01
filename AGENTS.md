@@ -62,9 +62,9 @@ git log --oneline -1
 
 ## Estado al 1 de enero de 2027
 
-- `blood check` OK y `blood test` **106/106**.
-- Último bloque subido: `45995ac` — olvido total confirmado de memoria,
-  conocimiento y perfil.
+- `blood check` OK y `blood test` **108/108**.
+- Último bloque subido: corrección/olvido de un hecho concreto desde el chat
+  (`no es eso, es X` / `olvida eso`).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
   `nucleo`, `chat`, además de los previos de voz/wake/NLG/opencode/config.
@@ -74,17 +74,14 @@ git log --oneline -1
 
 ## Próximos pasos seguros, en orden
 
-1. **Corrección/olvido de un hecho concreto desde el chat** («no es eso, es
-   X», «olvida eso») reutilizando `Store.correct` y `Store.erase`; pruebas de
-   flujo y documentación.
-2. **Olvido por antigüedad y compactación** de `memoria.jsonl` y
+1. **Olvido por antigüedad y compactación** de `memoria.jsonl` y
    `knowledge.jsonl` (límite de episodios, poda de baja importancia, reescritura
    atómica con permisos `600` y prueba de conservación de hechos vigentes).
-3. **Enseñanza de órdenes seguras** mapeando frases de ejemplo a intenciones
+2. **Enseñanza de órdenes seguras** mapeando frases de ejemplo a intenciones
    existentes, sin shell libre ni ejecución arbitraria.
-4. **Lanzador real de apps** con lista cerrada y sin shell; solo después de
+3. **Lanzador real de apps** con lista cerrada y sin shell; solo después de
    pruebas y confirmación.
-5. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
+4. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por
    hardware/entorno. No presentar como probado lo que no se escuchó en vivo.
 

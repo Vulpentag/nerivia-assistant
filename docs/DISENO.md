@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 106/106; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 108/108; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |

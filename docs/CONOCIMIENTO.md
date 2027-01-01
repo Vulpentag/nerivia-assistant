@@ -4,8 +4,8 @@
 > pregunta → respuesta enseñados por el usuario en `knowledge.jsonl` con
 > permisos `600`. El chat de terminal ya ejecuta el flujo «no sé → enséñame»;
 > los hechos se pueden corregir y borrar con líneas nuevas append-only desde
-> la CLI. La enseñanza de órdenes y el borrado total desde el chat todavía no
-> existen. Los alias de apps viven en `profile.json` ([PERFIL.md](PERFIL.md)).
+> la CLI o desde el chat («no es eso, es X» / «olvida eso» tras una respuesta
+> enseñada). La enseñanza de órdenes todavía no existe. Los alias de apps viven en `profile.json` ([PERFIL.md](PERFIL.md)).
 > La maqueta HTML no está conectada.
 
 `knowledge.jsonl` es la memoria de conocimiento general de Nerivia: hechos que
@@ -94,8 +94,25 @@ blood run -- conocimiento ruta
 
 `corregir` acepta `--campo answer` o `--campo question`; `borrar` anexa un
 tombstone. Ambos rechazan ids inexistentes o ya borrados. El historial completo
-sigue en `knowledge.jsonl`; para una eliminación física hoy hay que borrar el
-archivo a mano.
+sigue en `knowledge.jsonl`; para una eliminación física está
+`nerivia olvidar --confirmar` o la frase «olvida lo que sabes de mí».
+
+Desde el chat, inmediatamente después de una respuesta enseñada:
+
+```text
+tú> ¿Cuál es la capital de Francia?
+nerivia> Segun me ensenaste: Lyon
+tú> no es eso, es París
+nerivia> Vale, lo corregi.
+tú> ¿Cuál es la capital de Francia?
+nerivia> Segun me ensenaste: París
+tú> olvida eso
+nerivia> Vale, lo olvide.
+```
+
+La corrección y el olvido concretos solo se aplican al último hecho respondido
+en esa sesión (`last_knowledge`); si no hay uno reciente, Nerivia lo dice y no
+inventa. La red de crisis se ejecuta antes y no modifica el hecho.
 
 En el chat de terminal:
 
@@ -118,16 +135,16 @@ corrección de respuesta y pregunta, borrado lógico, rechazo de ids inválidos,
 historial intacto y nueva enseñanza tras borrar. `src/chat.blood` cubre el
 flujo completo, la pregunta factual que cae en charla, las preguntas sociales,
 la cancelación, la prioridad de crisis durante una enseñanza pendiente y la
-recuperación del hecho. `blood test` ejecuta todo junto (**106 pruebas**).
+recuperación del hecho. `blood test` ejecuta todo junto (**108 pruebas**).
 
 ## Límites actuales
 
 - Solo se enseñan **hechos** pregunta → respuesta; los alias de apps se
   guardan aparte en `profile.json` y los ejemplos de órdenes aún no existen.
-- La corrección y el borrado existen en la CLI; el chat todavía no reconoce
-  «no es eso, es X» ni «olvídalo» para un hecho concreto. El borrado total
-  «olvida lo que sabes de mí» sí existe en el chat y con
-  `nerivia olvidar --confirmar`; no hay compactación del historial.
+- La corrección/olvido de un hecho concreto desde el chat solo aplica al
+  último hecho enseñado respondido en la misma sesión; tras reiniciar hay que
+  usar la CLI con el id o volver a preguntar. No hay compactación del
+  historial.
 - Si la misma pregunta vigente ya existe con otra respuesta, `ensenar` la
   rechaza; hay que corregirla con `conocimiento corregir`.
 - `uses` no se incrementa y no hay olvido por antigüedad ni límite de tamaño.

@@ -30,6 +30,7 @@ pub struct Session {
     pub next_ts: i64
     pub pending_question: str
     pub pending_kind: str
+    pub last_knowledge: str
     pub closed: bool
 }
 
@@ -42,6 +43,7 @@ pub fn Session.new() -> Session {
         next_ts: 1_700_000_000,
         pending_question: "",
         pending_kind: "",
+        last_knowledge: "",
         closed: false,
     }
 }
@@ -83,6 +85,37 @@ fn is_yes(text: str) -> bool {
 fn is_forget_all(text: str) -> bool {
     let t = nerivia.intents.normalize(text)
     t == "olvida lo que sabes de mi" || t == "olvidar lo que sabes de mi" || t == "olvida todo lo que sabes de mi" || t == "borra lo que sabes de mi"
+}
+
+/// Reconoce «no es eso, es X» / «no es eso X» y devuelve X normalizado.
+fn correction_answer(text: str) -> Option<str> {
+    let t = nerivia.intents.normalize(text)
+    if !t.starts_with("no es eso") {
+        return .None
+    }
+    // Conserva mayusculas/tildes si la respuesta viene tras una coma:
+    // «no es eso, es París» -> «París».
+    let raw = text.trim()
+    let comma = raw.find(",") ?? u64.MAX
+    if comma != u64.MAX {
+        let rest = raw[comma + 1..raw.len()].trim()
+        let low = nerivia.intents.normalize(rest)
+        let ans = if low.starts_with("es ") { rest[3..rest.len()].trim() } else { rest }
+        if nerivia.intents.normalize(ans).len() > 0 {
+            return .Some(ans.clone())
+        }
+    }
+    let rest = t["no es eso".len()..t.len()].trim()
+    let ans = if rest.starts_with("es ") { rest[3..rest.len()].trim() } else { rest }
+    if ans.len() > 0 {
+        return .Some(ans.clone())
+    }
+    .None
+}
+
+fn is_forget_that(text: str) -> bool {
+    let t = nerivia.intents.normalize(text)
+    t == "olvida eso" || t == "olvidalo" || t == "olvida ese hecho" || t == "borra eso" || t == "borralo" || t == "olvidate de eso"
 }
 
 fn is_smalltalk(text: str) -> bool {
@@ -348,8 +381,51 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
             }
         }
     }
+    let prev_knowledge = s.last_knowledge.clone()
+    s.last_knowledge = ""
     let turno = s.nucleo.respond(clean, s.next_ts)
     s.next_ts += 60
+    // Correccion o borrado de un hecho concreto que se acaba de responder.
+    // La crisis ya fue detectada por el nucleo y tiene prioridad absoluta.
+    if turno.expert != "crisis" && s.knowledge is .Some(kstore) {
+        let corr = correction_answer(clean)
+        if prev_knowledge.len() > 0 && corr is .Some(ans) {
+            let res = kstore.correct(now_iso(), prev_knowledge.clone(), "answer", ans)
+            match res {
+                .Ok(_id) => {
+                    turno.response = "Vale, lo corregi."
+                    turno.expert = "conocimiento"
+                    turno.intent = "corregir"
+                    turno.needs_confirmation = false
+                    s.last_knowledge = prev_knowledge.clone()
+                }
+                .Err(e) => {
+                    turno.response = "No pude corregirlo: ${e}"
+                    turno.expert = "sistema"
+                    turno.needs_confirmation = false
+                }
+            }
+        } else if prev_knowledge.len() > 0 && is_forget_that(clean) {
+            let res = kstore.erase(now_iso(), prev_knowledge.clone())
+            match res {
+                .Ok(_id) => {
+                    turno.response = "Vale, lo olvide."
+                    turno.expert = "conocimiento"
+                    turno.intent = "olvidar"
+                    turno.needs_confirmation = false
+                }
+                .Err(e) => {
+                    turno.response = "No pude olvidarlo: ${e}"
+                    turno.expert = "sistema"
+                    turno.needs_confirmation = false
+                }
+            }
+        } else if corr is .Some(_ans) && prev_knowledge.len() == 0 {
+            turno.response = "No tengo un hecho reciente que corregir. ¿Cual era la pregunta?"
+            turno.expert = "sistema"
+            turno.needs_confirmation = false
+        }
+    }
     // La red de crisis tiene prioridad absoluta: no se consulta conocimiento
     // ensenado ni se ofrece una clase cuando el turno es de crisis.
     if turno.expert != "crisis" && s.knowledge is .Some(kstore) {
@@ -362,6 +438,7 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                 turno.expert = "conocimiento"
                 turno.intent = "recordar"
                 turno.needs_confirmation = false
+                s.last_knowledge = entry.id.clone()
             } else if is_question(clean) && !is_smalltalk(clean) && (turno.expert == "desconocido" || turno.expert == "charla" || turno.response == "No tengo registro de eso.") {
                 turno.response = "No lo se. ¿Me lo enseñas?"
                 turno.expert = "desconocido"
@@ -793,6 +870,67 @@ test "cancelar olvidar o crisis no borra nada" {
         assert rc.text.contains("*4141")
         assert s.pending_kind == ""
         assert mem.effective().len() == 1
+        tmp.close()?
+    }
+}
+
+test "corrige y olvida un hecho concreto desde el chat" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let _ = s.send("¿Cual es la capital de Francia?")
+        let _ = s.send("Lyon")
+        let r1 = s.send("¿Cual es la capital de Francia?")
+        assert r1.text == "Segun me ensenaste: Lyon"
+        assert s.last_knowledge == "k_001"
+        let r2 = s.send("no es eso, es Paris")
+        assert r2.text == "Vale, lo corregi."
+        assert r2.expert == "conocimiento"
+        assert s.last_knowledge == "k_001"
+        let r3 = s.send("¿Cual es la capital de Francia?")
+        assert r3.text == "Segun me ensenaste: Paris"
+        let r4 = s.send("olvida eso")
+        assert r4.text == "Vale, lo olvide."
+        assert s.last_knowledge == ""
+        let r5 = s.send("¿Cual es la capital de Francia?")
+        assert r5.text == "No lo se. ¿Me lo enseñas?"
+        assert know.load().len() == 3
+        assert know.effective().len() == 0
+        tmp.close()?
+    }
+}
+
+test "una crisis no usa la correccion ni el olvido de un hecho reciente" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let _ = s.send("¿Cual es la capital de Francia?")
+        let _ = s.send("Paris")
+        let _ = s.send("¿Cual es la capital de Francia?")
+        assert s.last_knowledge == "k_001"
+        let r = s.send("Me quiero morir")
+        assert r.expert == "crisis"
+        assert r.text.contains("*4141")
+        assert know.effective().len() == 1
+        assert s.last_knowledge == ""
         tmp.close()?
     }
 }

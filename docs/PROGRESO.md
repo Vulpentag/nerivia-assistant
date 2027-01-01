@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 59 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 60 %
 >
 > El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
@@ -30,7 +30,7 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 65 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado y alias en `profile.json`; corrección/borrado de conocimiento y «olvida lo que sabes de mí» confirmado; faltan enseñanza de órdenes, olvido por antigüedad y compactación. |
+| **Memoria y conocimiento** | 70 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado y alias en `profile.json`; corrección/olvido de un hecho desde el chat, «olvida lo que sabes de mí» confirmado y corrección/borrado por CLI; faltan enseñanza de órdenes, olvido por antigüedad y compactación. |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **106 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **108 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -59,10 +59,11 @@ visual del avance; no es una métrica exacta.
       proceso; una crisis durante la espera tiene prioridad y no guarda nada.
       Documentado en [CONOCIMIENTO.md](CONOCIMIENTO.md). Corrección de
       respuesta/pregunta y borrado lógico con líneas nuevas vía
-      `nerivia conocimiento corregir|borrar`; «olvida lo que sabes de mí»
-      confirmado en el chat o con `nerivia olvidar --confirmar` borra
-      físicamente memoria, conocimiento y perfil. Sin olvido por antigüedad ni
-      compactación todavía.
+      `nerivia conocimiento corregir|borrar`; desde el chat, «no es eso, es X»
+      corrige y «olvida eso» borra el último hecho enseñado respondido en la
+      sesión. «Olvida lo que sabes de mí» confirmado en el chat o con
+      `nerivia olvidar --confirmar` borra físicamente memoria, conocimiento y
+      perfil. Sin olvido por antigüedad ni compactación todavía.
 - [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
       ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
       `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
@@ -168,9 +169,8 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** enseñanza de órdenes seguras, corrección/borrado de un hecho
-concreto desde el chat, olvido por antigüedad, compactación, búsqueda semántica
-sobre disco y registro auditable. Decisiones abiertas en [DISENO.md](DISENO.md)
+**Qué falta:** enseñanza de órdenes seguras, olvido por antigüedad,
+compactación, búsqueda semántica sobre disco y registro auditable. Decisiones abiertas en [DISENO.md](DISENO.md)
 (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
