@@ -200,7 +200,8 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 - Wake con voz real: probado con «Oye Neri» en tres llamadas y con el nombre
   anterior; faltan negativas con ruido/música y «hey neri» con voz real.
 - Soporte de modelo: idea para otra versión; formato sin decidir, no
-  implementado.
+  implementado. Solo se considerará tras una prueba de rendimiento del
+  proyecto con un mes de uso real.
 - Modo música y modo gestual (§6.5): solo diseño y experimento en rama aparte;
   no existe integración con el daemon.
 - Núcleo probabilístico: `features`, `classifier`, `router`, `memory`,

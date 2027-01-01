@@ -160,7 +160,8 @@ sesión y poder borrarlo con confirmación.
   prototipo en la rama local `prototipo/gestos`, sin fusionar; faltan manos y música
   reales (en esa rama está `docs/EXPERIMENTO-GESTOS.md`).
 - **Soporte de modelo** (backend de probabilidades/lenguaje enchufable): otra versión;
-  formato sin decidir, no se implementa aquí.
+  formato sin decidir, no se implementa aquí. Solo se considerará después de
+  una prueba de rendimiento del proyecto con un mes de uso real.
 
 ## 🧭 Cómo continuar (para una persona tercera)
 
