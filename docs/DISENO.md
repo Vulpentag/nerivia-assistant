@@ -155,14 +155,15 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 65/65; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 69/69; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
 | Instalación | `scripts/setup-tools.sh` sin `sudo`; probado en modo idempotente | Hecho |
 | Documentación | `README.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
 | Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
-| Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; 31 pruebas; memoria en RAM |
+| Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; memoria del turno en RAM |
+| Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; 4 pruebas; aún no conectada al núcleo |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
@@ -640,21 +641,91 @@ experto de memoria consulta primero los conocimientos enseñados
 (`knowledge.jsonl`); si no hay coincidencia suficiente, se activa el flujo
 «no sé → enseñar» (§7.12).
 
-### 7.6 Memoria (`src/memory.blood`)
+### 7.6 Memoria (`src/memoria.blood`, `src/memoria_disco.blood`)
+
+**Decisión de formato:** JSONL (un objeto JSON por línea) como fuente de verdad
++ JSON Schema para validar la estructura. **No** un JSON monolítico y **no** un
+formato binario nuevo. Si más adelante hace falta velocidad, SQLite será un
+índice reconstruible desde el JSONL, no un reemplazo.
+
+Ubicación por defecto (override con `NERIVIA_MEMORIA` para pruebas):
+
+```text
+~/.local/share/nerivia/memoria.jsonl
+~/.local/share/nerivia/memoria.schema.json
+```
+
+Por qué JSONL:
+
+- Se escribe como append lógico: cada memoria es una línea nueva; una
+  modificación no reescribe el archivo completo.
+- Si falla una escritura, como mucho se pierde la última línea.
+- Es legible y revisable con `less`, `jq`, Git o un editor.
+- Encaja con la filosofía: memoria inspeccionable, corregible y borrable.
+- Blood ya tiene soporte JSON; no añade dependencias raras.
+
+#### Registro y campos
+
+Tipos: `episodio`, `hecho`, `peso_aprendido`, `correccion` y `borrado`
+(tombstone lógico para el borrado append-only). Ejemplos:
+
+```jsonl
+{"id":"ep_001","tipo":"episodio","timestamp":"2027-01-01T10:00:00-03:00","texto":"Abre Firefox, por favor","intencion":"abrir_app","app":"firefox","confianza":0.95,"importancia":0.8,"tags":["orden","app"],"version":1,"propietario":"usuario_local","write_mode":"owner_only"}
+{"id":"hecho_001","tipo":"hecho","timestamp":"2027-01-01T10:05:00-03:00","clave":"navegador_preferido","valor":"firefox","fuente":"usuario_enseno","confianza":0.99,"version":1,"propietario":"usuario_local","write_mode":"owner_only"}
+```
+
+Campos obligatorios en cada línea: `id`, `tipo`, `timestamp` (ISO-8601),
+`version` (≥ 1), `propietario` (`usuario_local`) y `write_mode`
+(`owner_only`). Campos de contenido según el tipo:
+
+- `episodio`: `texto`, `intencion`, `app`, `confianza`, `importancia`, `tags`.
+- `hecho`: `clave`, `valor`, `fuente`, `confianza`, `tags`.
+- `peso_aprendido`: `clave`, `valor` (peso), `version`.
+- `correccion`: `apunta_a`, `campo`, `valor_anterior`, `valor_nuevo`,
+  `revised_by` (`usuario_local`).
+- `borrado`: `apunta_a`, `revised_by` (`usuario_local`).
+
+El vector de 256 dimensiones no se guarda: se recalcula desde el texto para
+mantener el archivo legible. El esquema se escribe junto al archivo de datos
+(`memoria.schema.json`); el código valida los campos mínimos antes de escribir.
+
+#### Permisos y regla «solo el usuario modifica»
 
 Dos capas:
 
-1. **Memoria episódica** (`episodes.jsonl`): un registro por turno/acción.
-   Campos: `ts` (UTC ISO 8601), `kind` (`action`, `chat`, `opencode`,
-   `correction`, `suggestion`), `user_text`, `intent`, `slots`, `action`,
-   `result`, `response_id`, `reward` (`+1`, `-1`, `0`, `null` si aún no se
-   sabe). El vector no se guarda: se recalcula desde el texto (256 dims es
-   barato) para mantener el archivo legible.
-2. **Perfil** (`profile.json`): alias aprendidos, preferencias de tono y
-   longitud, uso de apps, proyectos y últimas sesiones de OpenCode,
-   configuración de sugerencias.
+1. **Sistema de archivos:** `memoria.jsonl` y `memoria.schema.json` se crean y
+   mantienen con `chmod 600` (solo el usuario dueño de Linux lee y escribe).
+   Cada commit usa archivo temporal y reemplazo atómico con modo 600.
+2. **Regla en el código:** antes de escribir se exige
+   `write_mode == "owner_only"` y `propietario == "usuario_local"`; si no,
+   error. Nerivia **añade** memorias nuevas automáticamente (episodios), pero
+   **corregir o borrar** solo ocurre mediante comandos explícitos del usuario
+   local (`memoria corregir`, `memoria borrar`).
 
-Recuperación tipo RAG sin IA:
+Las correcciones **no reescriben** la línea original: se añade una línea nueva
+`tipo: "correccion"` que apunta al `id` original. El borrado añade una línea
+`tipo: "borrado"` que apunta al id; el historial se conserva. Al listar o
+buscar se aplican las correcciones y se ocultan los borrados, sin tocar el
+archivo fuente.
+
+```jsonl
+{"id":"correccion_001","tipo":"correccion","timestamp":"2027-01-01T11:00:00-03:00","apunta_a":"hecho_001","campo":"valor","valor_anterior":"firefox","valor_nuevo":"librewolf","revised_by":"usuario_local","write_mode":"owner_only"}
+```
+
+#### Comandos de usuario
+
+```sh
+blood run -- memoria listar
+blood run -- memoria buscar "firefox"
+blood run -- memoria hecho "navegador_preferido" "firefox"
+blood run -- memoria episodio "Abre Firefox, por favor" abrir_app firefox
+blood run -- memoria corregir hecho_001 --campo valor --valor librewolf
+blood run -- memoria borrar ep_002
+blood run -- memoria exportar
+blood run -- memoria ruta
+```
+
+#### Recuperación tipo RAG sin IA
 
 ```text
 relevancia(frase, episodio) = coseno(vec(frase), vec(episodio))
@@ -664,12 +735,23 @@ relevancia(frase, episodio) = coseno(vec(frase), vec(episodio))
 
 - `τ` inicial ≈ 14 días; `importancia` inicial 1, sube con menciones (máx. 5).
 - Se recuperan los 3–5 episodios con mayor relevancia por encima de un umbral.
-- Ejemplos: «¿qué abrimos ayer?» → filtrar `kind=action`, rango de ayer,
+- Ejemplos: «¿qué abrimos ayer?» → filtrar episodios de acción, rango de ayer,
   devolver la acción más reciente; «recuerdas lo de Blood» → búsqueda por
   coseno y resumen del episodio. Si no hay nada, **decir que no hay registro**.
-- **Olvido**: límite de episodios (p. ej. 5 000), poda de baja importancia y
+- **Estado del prototipo:** `src/memoria_disco.blood` persiste y consulta el
+  JSONL; `src/memoria.blood` mantiene la recuperación por coseno en RAM. La
+  unión automática entre ambos y el perfil (`profile.json`) siguen pendientes.
+- **Olvido:** límite de episodios (p. ej. 5 000), poda de baja importancia y
   más de 180 días, y comando explícito «olvida lo que sabes de mí» (con
-  confirmación `sí/no`) que borra perfil, episodios, conteos y pesos.
+  confirmación `sí/no`) que borra perfil, episodios, conteos y pesos. En el
+  prototipo actual el borrado es lógico y por id.
+
+#### Futuro
+
+- **SQLite como índice reconstruible** si el JSONL deja de bastar para
+  velocidad; siempre se podrá borrar y reconstruir desde `memoria.jsonl`.
+- Perfil (`profile.json`) y conocimiento enseñado (`knowledge.jsonl`) con el
+  mismo modelo de permisos y correcciones por append.
 
 ### 7.7 Charla reflexiva (`src/reflection.blood`)
 

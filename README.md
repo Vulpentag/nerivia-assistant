@@ -59,8 +59,12 @@ borrar.
   check` y `blood test` en verde.
 - 🧠 **Prototipo de núcleo en Blood:** features con hash, Naive Bayes online,
   router de especialistas, charla reflexiva y memoria episódica en RAM. Es
-  verde y honesto: faltan persistencia, pesos aprendidos e integración con
-  voz (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
+  verde y honesto: faltan pesos aprendidos e integración con voz (ver
+  [docs/NUCLEO.md](docs/NUCLEO.md)).
+- 🗃️ **Memoria persistente JSONL:** `memoria.jsonl` + `memoria.schema.json`
+  con permisos `600`, correcciones y borrado append-only, y comandos
+  explícitos de usuario (`memoria listar|buscar|hecho|corregir|borrar`). El
+  núcleo todavía no la lee automáticamente (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
 - 🎛️ **Experimento gestual:** documentado y aislado, apagado por defecto.
 
 La guía de avance para continuar el proyecto está en
@@ -90,6 +94,9 @@ blood run -- wake "Oye Neri"    # -> wake: oye neri / respuesta: ¿Sí? Dime.
 blood run -- wake "Oye nada"    # -> sin wake
 blood run -- say abrir_ok Firefox   # -> Hecho, abro Firefox.
 blood run -- nucleo "Abre Firefox, por favor"   # -> probabilidades y respuesta
+
+blood run -- memoria hecho "navegador_preferido" "firefox"
+blood run -- memoria listar
 ```
 
 ## Hablar con Nerivia
@@ -244,6 +251,7 @@ blood run -- opencode "explica este error de compilación"
 |---|---|
 | [docs/PROGRESO.md](docs/PROGRESO.md) | **Empieza aquí:** hecho, en curso, pendiente y cómo seguir. |
 | [docs/NUCLEO.md](docs/NUCLEO.md) | Prototipo de núcleo en Blood: qué hace, cómo se usa y qué le falta. |
+| [docs/MEMORIA.md](docs/MEMORIA.md) | Memoria JSONL append-only: formato, permisos 600, comandos y límites. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
 | [docs/FILOSOFIA.md](docs/FILOSOFIA.md) | Principios: mono con editor, ELIZA, honestidad, «no sé». |
@@ -260,7 +268,8 @@ blood run -- opencode "explica este error de compilación"
 - [ ] **Calibrar el wake** — negativas reales y «Hola/Hey Neri» con voz real.
 - [ ] **Capturar la orden** tras el wake y actuar con una lista cerrada de acciones.
 - [x] **Prototipo de núcleo** — features, Naive Bayes, router, ELIZA y memoria en RAM (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
-- [ ] **Memoria persistente y conocimiento** — «no sé → enséñame», hechos enseñados.
+- [x] **Memoria JSONL append-only** — `memoria.jsonl` + esquema, permisos `600`, correcciones y borrado con historial ([docs/MEMORIA.md](docs/MEMORIA.md)).
+- [ ] **Conectar memoria al núcleo** — perfil, «no sé → enséñame» y hechos enseñados en el turno.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

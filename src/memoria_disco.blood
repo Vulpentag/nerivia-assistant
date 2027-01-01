@@ -1,0 +1,480 @@
+// Memoria persistente de Nerivia en JSONL (prototipo).
+//
+// Fuente de verdad: `memoria.jsonl` (un objeto JSON por linea) junto a
+// `memoria.schema.json`. Los registros son append-only: una correccion o un
+// borrado se anaden como lineas nuevas que apuntan al id original; nunca se
+// reescribe una linea existente. Cada escritura valida los campos, exige
+// `write_mode == "owner_only"` y commit atomico con permisos 600.
+namespace nerivia.memoria_disco
+
+pub const SCHEMA_FILE: str = "memoria.schema.json"
+pub const DATA_FILE: str = "memoria.jsonl"
+
+@derive(std.Json)
+pub struct Registro {
+    pub id: str
+    pub tipo: str
+    pub timestamp: str
+    pub texto: str = ""
+    pub intencion: str = ""
+    pub app: str = ""
+    pub confianza: f64 = 0.0
+    pub importancia: f64 = 1.0
+    pub clave: str = ""
+    pub valor: str = ""
+    pub fuente: str = ""
+    pub tags: Vec<str> = Vec.new<str>()
+    pub version: u64 = 1
+    pub propietario: str = "usuario_local"
+    pub write_mode: str = "owner_only"
+    pub apunta_a: str = ""
+    pub campo: str = ""
+    pub valor_anterior: str = ""
+    pub valor_nuevo: str = ""
+    pub revised_by: str = ""
+}
+
+pub struct Store {
+    pub path: str
+    pub schema_path: str
+}
+
+pub fn schema_json() -> str {
+    r#"{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vulpentag/nerivia-assistant/memoria.schema.json",
+  "title": "Memoria de Nerivia (JSONL)",
+  "description": "Un objeto JSON por linea en memoria.jsonl. Append-only; correcciones y borrados apuntan al id original.",
+  "type": "object",
+  "required": ["id", "tipo", "timestamp", "version", "propietario", "write_mode"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^(ep|hecho|peso|correccion|borrado)_[0-9]+$"},
+    "tipo": {"enum": ["episodio", "hecho", "peso_aprendido", "correccion", "borrado"]},
+    "timestamp": {"type": "string", "format": "date-time"},
+    "texto": {"type": "string"},
+    "intencion": {"type": "string"},
+    "app": {"type": "string"},
+    "confianza": {"type": "number", "minimum": 0, "maximum": 1},
+    "importancia": {"type": "number", "minimum": 0.1, "maximum": 5},
+    "clave": {"type": "string"},
+    "valor": {"type": "string"},
+    "fuente": {"type": "string"},
+    "tags": {"type": "array", "items": {"type": "string"}},
+    "version": {"type": "integer", "minimum": 1},
+    "propietario": {"const": "usuario_local"},
+    "write_mode": {"const": "owner_only"},
+    "apunta_a": {"type": "string"},
+    "campo": {"type": "string"},
+    "valor_anterior": {"type": "string"},
+    "valor_nuevo": {"type": "string"},
+    "revised_by": {"type": "string"}
+  }
+}"#
+}
+
+pub fn Store.default_store() -> Store needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? "."
+    let base = std.sys.Env.var("XDG_DATA_HOME") ?? "${home}/.local/share"
+    let dir = "${base}/nerivia"
+    Store { path: "${dir}/${DATA_FILE}", schema_path: "${dir}/${SCHEMA_FILE}" }
+}
+
+pub fn Store.at(path: str) -> Store {
+    let parent = std.path.parent(path) ?? "."
+    Store { path: path.clone(), schema_path: "${parent}/${SCHEMA_FILE}" }
+}
+
+fn write_private(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let f = std.sys.AtomicFile.create(path, 0o600)?
+    match try { f.write_all(std.bytes.of_str(text))? } {
+        .Ok(_) => f.commit()?,
+        .Err(e) => {
+            f.abort()
+            fail e
+        },
+    }
+}
+
+/// Crea directorio, esquema y archivo de memoria si faltan, siempre con 600.
+pub fn Store.ensure(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    let parent = std.path.parent(s.path) ?? "."
+    match try { std.sys.Fs.make_dir_all(parent)? } {
+        .Ok(_) => ()
+        .Err(e) => return .Err("no se pudo crear el directorio de memoria: ${e}"),
+    }
+    match try { write_private(s.schema_path, schema_json())? } {
+        .Ok(_) => ()
+        .Err(e) => return .Err("no se pudo escribir ${SCHEMA_FILE}: ${e}"),
+    }
+    let existing = std.sys.Fs.exists(s.path) ?? false
+    let content = if existing { std.sys.Fs.read_text(s.path) ?? "" } else { "" }
+    match try { write_private(s.path, content)? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo preparar ${s.path}: ${e}"),
+    }
+}
+
+/// Reglas minimas de escritura. Devuelve "" si el registro es valido.
+pub fn validate(r: Registro) -> str {
+    if r.write_mode != "owner_only" {
+        return "write_mode debe ser owner_only"
+    }
+    if r.propietario != "usuario_local" {
+        return "propietario debe ser usuario_local"
+    }
+    if r.id.trim().len() == 0 {
+        return "id vacio"
+    }
+    if r.tipo != "episodio" && r.tipo != "hecho" && r.tipo != "peso_aprendido" && r.tipo != "correccion" && r.tipo != "borrado" {
+        return "tipo desconocido: ${r.tipo}"
+    }
+    if r.timestamp.trim().len() == 0 || !r.timestamp.contains("T") {
+        return "timestamp debe ser ISO-8601"
+    }
+    if r.version < 1 {
+        return "version debe ser >= 1"
+    }
+    if r.tipo == "correccion" {
+        if r.apunta_a.len() == 0 || r.campo.len() == 0 {
+            return "correccion requiere apunta_a y campo"
+        }
+        if r.revised_by != "usuario_local" {
+            return "solo usuario_local puede corregir"
+        }
+    }
+    if r.tipo == "borrado" {
+        if r.apunta_a.len() == 0 {
+            return "borrado requiere apunta_a"
+        }
+        if r.revised_by != "usuario_local" {
+            return "solo usuario_local puede borrar"
+        }
+    }
+    ""
+}
+
+fn parse_line(line: str) -> Option<Registro> {
+    let clean = line.trim()
+    if clean.len() == 0 {
+        return .None
+    }
+    match try { std.json.decode<Registro>(clean)? } {
+        .Ok(r) => .Some(r),
+        .Err(_) => .None,
+    }
+}
+
+/// Lee todas las lineas validas. Las lineas corruptas se ignoran (un fallo de
+/// escritura como mucho pierde la ultima linea; no invalida el resto).
+pub fn Store.load(s: Store) -> Vec<Registro> needs { std.sys.Fs } {
+    let out = Vec.new<Registro>()
+    if !(std.sys.Fs.exists(s.path) ?? false) {
+        return out
+    }
+    let text = std.sys.Fs.read_text(s.path) ?? ""
+    for line in text.lines() {
+        if parse_line(line) is .Some(r) {
+            out.push(r)
+        }
+    }
+    out
+}
+
+fn prefix_for(tipo: str) -> str {
+    if tipo == "episodio" { "ep" }
+    else if tipo == "hecho" { "hecho" }
+    else if tipo == "peso_aprendido" { "peso" }
+    else if tipo == "correccion" { "correccion" }
+    else { "borrado" }
+}
+
+fn pad3(n: u64) -> str {
+    if n < 10 { "00${n}" }
+    else if n < 100 { "0${n}" }
+    else { "${n}" }
+}
+
+fn next_id(records: Vec<Registro>, tipo: str) -> str {
+    let count: u64 = 0
+    for r in records.view_of() {
+        if r.tipo == tipo {
+            count += 1
+        }
+    }
+    "${prefix_for(tipo)}_${pad3(count + 1)}"
+}
+
+fn nueva_linea(s: Store, r: Registro) -> Result<(), str> needs { std.sys.Fs } {
+    let err = validate(r.clone())
+    if err.len() > 0 {
+        return .Err(err)
+    }
+    let prev = if std.sys.Fs.exists(s.path) ?? false { std.sys.Fs.read_text(s.path) ?? "" } else { "" }
+    let sep = if prev.len() > 0 && !prev.ends_with("\n") { "\n" } else { "" }
+    let line = std.json.encode(r)
+    match try { write_private(s.path, "${prev}${sep}${line}\n")? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo escribir la memoria: ${e}"),
+    }
+}
+
+/// Anexa un episodio (registro nuevo; Nerivia puede hacerlo automaticamente).
+pub fn Store.add_episode(
+    s: Store,
+    timestamp: str,
+    texto: str,
+    intencion: str,
+    app: str,
+    confianza: f64,
+    importancia: f64,
+    tags: Vec<str>,
+) -> Result<str, str> needs { std.sys.Fs } {
+    let records = s.load()
+    let id = next_id(records, "episodio")
+    let r = Registro {
+        id: id.clone(),
+        tipo: "episodio",
+        timestamp: timestamp.clone(),
+        texto: texto.clone(),
+        intencion: intencion.clone(),
+        app: app.clone(),
+        confianza,
+        importancia,
+        tags: tags.clone(),
+        version: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+        revised_by: "usuario_local",
+    }
+    match nueva_linea(s, r.clone()) {
+        .Ok(_) => .Ok(id),
+        .Err(e) => .Err(e),
+    }
+}
+
+/// Anexa un hecho ensenado por el usuario.
+pub fn Store.add_fact(
+    s: Store,
+    timestamp: str,
+    clave: str,
+    valor: str,
+    fuente: str,
+    confianza: f64,
+    tags: Vec<str>,
+) -> Result<str, str> needs { std.sys.Fs } {
+    let records = s.load()
+    let id = next_id(records, "hecho")
+    let r = Registro {
+        id: id.clone(),
+        tipo: "hecho",
+        timestamp: timestamp.clone(),
+        clave: clave.clone(),
+        valor: valor.clone(),
+        fuente: fuente.clone(),
+        confianza,
+        tags: tags.clone(),
+        version: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+        revised_by: "usuario_local",
+    }
+    match nueva_linea(s, r.clone()) {
+        .Ok(_) => .Ok(id),
+        .Err(e) => .Err(e),
+    }
+}
+
+fn is_base(tipo: str) -> bool {
+    tipo == "episodio" || tipo == "hecho" || tipo == "peso_aprendido"
+}
+
+fn field_of(r: Registro, campo: str) -> str {
+    if campo == "valor" { r.valor.clone() }
+    else if campo == "clave" { r.clave.clone() }
+    else if campo == "texto" { r.texto.clone() }
+    else if campo == "app" { r.app.clone() }
+    else if campo == "intencion" { r.intencion.clone() }
+    else if campo == "fuente" { r.fuente.clone() }
+    else { "" }
+}
+
+fn set_field(mut r: Registro, campo: str, value: str) {
+    if campo == "valor" { r.valor = value.clone() }
+    else if campo == "clave" { r.clave = value.clone() }
+    else if campo == "texto" { r.texto = value.clone() }
+    else if campo == "app" { r.app = value.clone() }
+    else if campo == "intencion" { r.intencion = value.clone() }
+    else if campo == "fuente" { r.fuente = value.clone() }
+}
+
+fn known_field(campo: str) -> bool {
+    campo == "valor" || campo == "clave" || campo == "texto" || campo == "app" || campo == "intencion" || campo == "fuente"
+}
+
+fn is_deleted(records: Vec<Registro>, id: str) -> bool {
+    for r in records.view_of() {
+        if r.tipo == "borrado" && r.apunta_a == id {
+            return true
+        }
+    }
+    false
+}
+
+fn corrected(records: Vec<Registro>, original: Registro) -> Registro {
+    let out = original.clone()
+    for c in records.view_of() {
+        if c.tipo == "correccion" && c.apunta_a == out.id {
+            set_field(mut out, c.campo, c.valor_nuevo)
+        }
+    }
+    out
+}
+
+/// Registros vigentes: sin correcciones ni borrados, con las correcciones ya
+/// aplicadas en memoria para listar/buscar. El archivo no se toca.
+pub fn Store.effective(s: Store) -> Vec<Registro> needs { std.sys.Fs } {
+    let records = s.load()
+    let out = Vec.new<Registro>()
+    for r in records.view_of() {
+        if is_base(r.tipo) && !is_deleted(records, r.id) {
+            out.push(corrected(records, r.clone()))
+        }
+    }
+    out
+}
+
+/// Corrige un campo de un registro existente anadiendo una linea nueva.
+/// Devuelve el id de la correccion.
+pub fn Store.correct(
+    s: Store,
+    timestamp: str,
+    target: str,
+    campo: str,
+    valor_nuevo: str,
+    revised_by: str,
+) -> Result<str, str> needs { std.sys.Fs } {
+    if revised_by != "usuario_local" {
+        return .Err("solo usuario_local puede corregir")
+    }
+    if !known_field(campo) {
+        return .Err("campo no corregible: ${campo}")
+    }
+    let records = s.load()
+    if is_deleted(records, target) {
+        return .Err("el registro ${target} esta borrado")
+    }
+    let mut_found = false
+    let anterior = ""
+    for r in records.view_of() {
+        if is_base(r.tipo) && r.id == target {
+            let actual = corrected(records, r.clone())
+            anterior = field_of(actual, campo)
+            mut_found = true
+        }
+    }
+    if !mut_found {
+        return .Err("no existe el registro ${target}")
+    }
+    let id = next_id(records, "correccion")
+    let r = Registro {
+        id: id.clone(),
+        tipo: "correccion",
+        timestamp: timestamp.clone(),
+        apunta_a: target.clone(),
+        campo: campo.clone(),
+        valor_anterior: anterior.clone(),
+        valor_nuevo: valor_nuevo.clone(),
+        revised_by: "usuario_local",
+        version: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+    }
+    match nueva_linea(s, r) {
+        .Ok(_) => .Ok(id),
+        .Err(e) => .Err(e),
+    }
+}
+
+/// Borra logicamente un registro con una linea nueva tipo `borrado`.
+pub fn Store.erase(s: Store, timestamp: str, target: str, revised_by: str) -> Result<str, str> needs { std.sys.Fs } {
+    if revised_by != "usuario_local" {
+        return .Err("solo usuario_local puede borrar")
+    }
+    let records = s.load()
+    if is_deleted(records, target) {
+        return .Err("el registro ${target} ya estaba borrado")
+    }
+    let mut_found = false
+    for r in records.view_of() {
+        if is_base(r.tipo) && r.id == target {
+            mut_found = true
+        }
+    }
+    if !mut_found {
+        return .Err("no existe el registro ${target}")
+    }
+    let id = next_id(records, "borrado")
+    let r = Registro {
+        id: id.clone(),
+        tipo: "borrado",
+        timestamp: timestamp.clone(),
+        apunta_a: target.clone(),
+        revised_by: "usuario_local",
+        version: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+    }
+    match nueva_linea(s, r) {
+        .Ok(_) => .Ok(id),
+        .Err(e) => .Err(e),
+    }
+}
+
+/// Busca por subcadena normalizada en los campos legibles de los vigentes.
+pub fn search(records: Vec<Registro>, query: str) -> Vec<Registro> {
+    let q = nerivia.intents.normalize(query)
+    let out = Vec.new<Registro>()
+    if q.len() == 0 {
+        return out
+    }
+    for r in records.view_of() {
+        let hay = "${nerivia.intents.normalize(r.texto)} ${nerivia.intents.normalize(r.clave)} ${nerivia.intents.normalize(r.valor)} ${nerivia.intents.normalize(r.app)} ${nerivia.intents.normalize(r.intencion)}"
+        if hay.contains(q) {
+            out.push(r.clone())
+        }
+    }
+    out
+}
+
+pub fn is_private(path: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    let cmd = std.sys.command("stat")
+    std.sys.arg(mut cmd, "-c")
+    std.sys.arg(mut cmd, "%a")
+    std.sys.arg(mut cmd, path)
+    let out = match try { std.sys.Process.run_status(cmd)? } {
+        .Ok(o) => o,
+        .Err(_) => return false,
+    }
+    out.stdout.trim() == "600"
+}
+
+test "valida write_mode, propietario y campos obligatorios" {
+    let r = Registro {
+        id: "ep_001",
+        tipo: "episodio",
+        timestamp: "2027-01-01T10:00:00-03:00",
+        texto: "abre firefox",
+        revised_by: "usuario_local",
+    }
+    assert validate(r) == ""
+    let malo = r.clone()
+    malo.write_mode = "world_writable"
+    assert validate(malo) == "write_mode debe ser owner_only"
+    let otro = r.clone()
+    otro.propietario = "otro"
+    assert validate(otro) == "propietario debe ser usuario_local"
+    let sin_ts = r.clone()
+    sin_ts.timestamp = "ayer"
+    assert validate(sin_ts) != ""
+}

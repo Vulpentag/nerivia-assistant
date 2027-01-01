@@ -189,6 +189,123 @@ fn run_helper_tool(sub: str) needs { std.sys.Env, std.sys.Process, std.sys.Stdio
     }
 }
 
+
+fn now_iso() -> str needs { std.sys.Process } {
+    let cmd = std.sys.command("date")
+    std.sys.arg(mut cmd, "+%Y-%m-%dT%H:%M:%S%:z")
+    match try { std.sys.Process.run_status(cmd)? } {
+        .Ok(out) => out.stdout.trim(),
+        .Err(_) => "1970-01-01T00:00:00+00:00",
+    }
+}
+
+fn open_memory_store() -> nerivia.memoria_disco.Store needs { std.sys.Env } {
+    if std.sys.Env.var("NERIVIA_MEMORIA") is .Some(path) {
+        if path.len() > 0 {
+            return nerivia.memoria_disco.Store.at(path)
+        }
+    }
+    nerivia.memoria_disco.Store.default_store()
+}
+
+fn print_memory_record(r: nerivia.memoria_disco.Registro) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if r.tipo == "episodio" {
+        std.sys.Stdio.write_out("${r.id}  episodio  ${r.timestamp}  \"${r.texto}\"  [${r.intencion}/${r.app}]\n")?
+    } else if r.tipo == "hecho" {
+        std.sys.Stdio.write_out("${r.id}  hecho  ${r.timestamp}  ${r.clave} = ${r.valor}  (${r.fuente})\n")?
+    } else if r.tipo == "peso_aprendido" {
+        std.sys.Stdio.write_out("${r.id}  peso  ${r.timestamp}  ${r.clave} = ${r.valor}\n")?
+    } else {
+        std.sys.Stdio.write_out("${r.id}  ${r.tipo}  ${r.timestamp}\n")?
+    }
+}
+
+fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let sub = args.get_cloned(1) ?? ""
+    let store = open_memory_store()
+    if sub == "ruta" {
+        std.sys.Stdio.write_out("${store.path}\n${store.schema_path}\n")?
+        return
+    }
+    let ensured = store.ensure()
+    if ensured.is_err() {
+        let msg = match ensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("error: ${msg}")
+        return
+    }
+    if sub == "listar" {
+        let items = store.effective()
+        for r in items.view_of() {
+            print_memory_record(r.clone())?
+        }
+        std.sys.Stdio.write_out("${items.len()} registro(s) vigente(s)\n")?
+    } else if sub == "buscar" {
+        let query = join_from(args, 2)
+        let hits = nerivia.memoria_disco.search(store.effective(), query)
+        for r in hits.view_of() {
+            print_memory_record(r.clone())?
+        }
+        std.sys.Stdio.write_out("${hits.len()} resultado(s)\n")?
+    } else if sub == "hecho" {
+        let clave = args.get_cloned(2) ?? ""
+        let valor = join_from(args, 3)
+        let tags = Vec.new<str>()
+        let res = store.add_fact(now_iso(), clave, valor, "usuario_enseno", 0.99, tags)
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("guardado ${id}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else if sub == "episodio" {
+        let texto = args.get_cloned(2) ?? ""
+        let intencion = args.get_cloned(3) ?? ""
+        let app = args.get_cloned(4) ?? ""
+        let tags = Vec.new<str>()
+        let res = store.add_episode(now_iso(), texto, intencion, app, 0.9, 1.0, tags)
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("guardado ${id}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else if sub == "corregir" {
+        let target = args.get_cloned(2) ?? ""
+        let campo = ""
+        let valor = ""
+        let i: u64 = 3
+        while i < args.len() {
+            let a = args.get_cloned(i) ?? ""
+            if a == "--campo" && i + 1 < args.len() {
+                campo = args.get_cloned(i + 1) ?? ""
+                i += 2
+            } else if a == "--valor" && i + 1 < args.len() {
+                valor = args.get_cloned(i + 1) ?? ""
+                i += 2
+            } else {
+                i += 1
+            }
+        }
+        let res = store.correct(now_iso(), target, campo, valor, "usuario_local")
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("correccion ${id} anexada a ${target}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else if sub == "borrar" {
+        let target = args.get_cloned(2) ?? ""
+        let res = store.erase(now_iso(), target, "usuario_local")
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("borrado ${id} anexado para ${target}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else if sub == "exportar" {
+        if std.sys.Fs.exists(store.path) ?? false {
+            std.sys.Stdio.write_out(std.sys.Fs.read_text(store.path) ?? "")?
+        }
+    } else {
+        std.sys.Stdio.eprintln("uso: nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta")
+    }
+}
+
 pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
     let args = std.os.args()
     let cmd = args.get_cloned(0) ?? ""
@@ -220,6 +337,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
             std.sys.Stdio.write_out("  P(${par.0}) = ${par.1}\n")?
         }
         std.sys.Stdio.write_out("respuesta: ${t.response}\n")?
+    } else if cmd == "memoria" {
+        run_memoria(args)?
     } else if cmd == "config" {
         let sub = args.get_cloned(1) ?? ""
         if sub == "get" {

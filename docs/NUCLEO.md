@@ -43,7 +43,8 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | `src/nucleo.blood` | Integración del turno, semilla NB, corrección | 9 |
 | **Total nuevo** | | **31** |
 
-Con las pruebas que ya existían, `blood test` suma **65 pruebas** en verde
+Con las pruebas que ya existían y las 4 de memoria persistente, `blood test`
+suma **69 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -89,9 +90,12 @@ línea **no se guardan entre invocaciones** todavía.
 
 ## Límites conocidos (honestidad)
 
-- **Memoria en RAM**: no hay persistencia JSON/JSONL, ni borrado, ni olvido
-  por límite de episodios o antigüedad. El decaimiento solo reduce la
-  relevancia al consultar.
+- **Memoria del núcleo en RAM**: ya existe un almacén JSONL persistente con
+  permisos `600`, correcciones y borrado append-only en
+  `src/memoria_disco.blood` (ver [MEMORIA.md](MEMORIA.md)), pero
+  `nucleo.respond` todavía no lo lee ni escribe. Tampoco hay olvido por
+  límite de episodios o antigüedad; el decaimiento solo reduce la relevancia
+  al consultar.
 - **Pesos del router fijos**: no se ajustan con recompensas del usuario.
   Tampoco hay todavía pesos aprendidos de respuestas (bandido/Thompson) en
   Blood; siguen en el boceto Python `prototipo/nerivia_mono.py`.
@@ -115,7 +119,8 @@ línea **no se guardan entre invocaciones** todavía.
 1. Generar la semilla NB desde las plantillas y ampliar frases reales.
 2. Añadir umbrales de confianza/margen con tests que cubran «preguntar antes
    de ejecutar».
-3. Persistir episodios y perfil en JSON/JSONL, con borrado explícito.
+3. Conectar el almacén JSONL (`memoria_disco`) al núcleo y añadir perfil y
+   olvido por antigüedad.
 4. Portar la red de seguridad de crisis antes de exponer charla por voz.
 5. Conectar `nucleo.respond` al helper de voz y medir latencia real.
 

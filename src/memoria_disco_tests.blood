@@ -1,0 +1,89 @@
+// Pruebas de integracion de la memoria JSONL (archivo real y permisos 600).
+namespace nerivia.memoria_disco
+test "anexa, corrige y borra sin sobrescribir lineas y con permisos 600" {
+    provide { std.sys.Host } {
+    let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-memoria")? } {
+        .Ok(t) => t,
+        .Err(_) => return,
+    }
+    let s = Store.at("${tmp.path()}/memoria.jsonl")
+    assert s.ensure().is_ok()
+    assert std.sys.Fs.exists(s.schema_path) ?? false
+    assert is_private(s.path)
+    assert is_private(s.schema_path)
+
+    let tags = Vec.new<str>()
+    tags.push("prueba")
+    let id = match s.add_fact("2027-01-01T10:05:00-03:00", "navegador_preferido", "firefox", "usuario_enseno", 0.99, tags) {
+        .Ok(v) => v,
+        .Err(_) => "",
+    }
+    assert id == "hecho_001"
+    assert s.effective().len() == 1
+
+    let cid = match s.correct("2027-01-01T11:00:00-03:00", "hecho_001", "valor", "librewolf", "usuario_local") {
+        .Ok(v) => v,
+        .Err(_) => "",
+    }
+    assert cid == "correccion_001"
+    let raw = std.sys.Fs.read_text(s.path) ?? ""
+    assert raw.lines().len() == 2
+    assert raw.contains("firefox")
+    let eff = s.effective()
+    assert eff.len() == 1
+    assert (eff.get_cloned(0) ?? Registro { id: "", tipo: "", timestamp: "" }).valor == "librewolf"
+
+    let bid = match s.erase("2027-01-01T12:00:00-03:00", "hecho_001", "usuario_local") {
+        .Ok(v) => v,
+        .Err(_) => "",
+    }
+    assert bid == "borrado_001"
+    assert (std.sys.Fs.read_text(s.path) ?? "").lines().len() == 3
+    assert s.effective().len() == 0
+    tmp.close()?
+    }
+}test "rechaza escrituras sin owner_only y correcciones de campo desconocido" {
+    provide { std.sys.Host } {
+    let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-memoria")? } {
+        .Ok(t) => t,
+        .Err(_) => return,
+    }
+    let s = Store.at("${tmp.path()}/memoria.jsonl")
+    assert s.ensure().is_ok()
+    let r = Registro {
+        id: "ep_001",
+        tipo: "episodio",
+        timestamp: "2027-01-01T10:00:00-03:00",
+        texto: "hola",
+    }
+    let malo = r.clone()
+    malo.write_mode = "group_writable"
+    assert nueva_linea(s, malo).is_err()
+    let vacio = s.load()
+    assert vacio.len() == 0
+
+    let tags = Vec.new<str>()
+    let _ = s.add_fact("2027-01-01T10:05:00-03:00", "clave", "valor", "usuario_enseno", 0.9, tags)
+    assert s.correct("2027-01-01T11:00:00-03:00", "hecho_001", "inventado", "x", "usuario_local").is_err()
+    assert s.correct("2027-01-01T11:00:00-03:00", "no_existe", "valor", "x", "usuario_local").is_err()
+    assert s.correct("2027-01-01T11:00:00-03:00", "hecho_001", "valor", "x", "otro").is_err()
+    tmp.close()?
+    }
+}test "busca en los registros vigentes y normaliza" {
+    provide { std.sys.Host } {
+    let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-memoria")? } {
+        .Ok(t) => t,
+        .Err(_) => return,
+    }
+    let s = Store.at("${tmp.path()}/memoria.jsonl")
+    assert s.ensure().is_ok()
+    let tags = Vec.new<str>()
+    let _ = s.add_fact("2027-01-01T10:05:00-03:00", "navegador_preferido", "Firefox", "usuario_enseno", 0.9, tags)
+    let _ = s.add_fact("2027-01-01T10:06:00-03:00", "musica", "Jazz", "usuario_enseno", 0.8, Vec.new<str>())
+    assert search(s.effective(), "FIREFOX").len() == 1
+    assert search(s.effective(), "jazz").len() == 1
+    assert search(s.effective(), "nada").len() == 0
+    assert search(s.effective(), "   ").len() == 0
+    tmp.close()?
+    }
+}

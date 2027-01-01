@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 50 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 52 %
 >
 > El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
@@ -30,7 +30,7 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 45 % | 🟡 En curso | Prototipo integrado en Blood (features, Naive Bayes, router, ELIZA, memoria RAM); faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 20 % | 🟡 En curso | Memoria episódica en RAM y recuperación por coseno; faltan persistencia, alias, hechos y «no sé → enséñame». |
+| **Memoria y conocimiento** | 35 % | 🟡 En curso | JSONL + esquema con permisos 600, correcciones y borrado append-only; falta conectar al núcleo, perfil, alias y «no sé → enséñame». |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -44,9 +44,14 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **65 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
-      reales en [NUCLEO.md](NUCLEO.md): memoria solo en RAM, pesos del router fijos,
-      sin conexión con voz ni ejecución de OpenCode.
+      **69 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      reales en [NUCLEO.md](NUCLEO.md): memoria del núcleo en RAM, pesos del router
+      fijos, sin conexión con voz ni ejecución de OpenCode.
+- [x] **Memoria persistente JSONL:** `src/memoria_disco.blood` con
+      `memoria.jsonl` + `memoria.schema.json` (modo 600), escritura atómica,
+      correcciones y borrado por líneas nuevas, validación de `write_mode` y CLI
+      `nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta`.
+      Documentado en [MEMORIA.md](MEMORIA.md). El núcleo aún no la lee.
 - [x] **CLI de Blood:** `parse`, `say`, `wake`, `mic`, `run` y `diagnose` en `main.blood`.
 - [x] **Instalador local sin `sudo`:** `scripts/setup-tools.sh` instala Blood, `uv`,
       Python 3.12, dependencias fijadas y modelos en `~/.local/share/nerivia/`.
@@ -118,14 +123,16 @@ borrado, y conectar `nucleo.respond` al helper de voz.
 a reinicios y se puede borrar; el turno de voz usa el núcleo; todo con pruebas en
 Blood y documentado en [NUCLEO.md](NUCLEO.md).
 
-### 3. Memoria persistente y «no sé → enséñame»
+### 3. Conectar memoria y «no sé → enséñame»
 
-**Ya hay:** memoria episódica en RAM y recuperación por coseno × recencia ×
-importancia (prototipo).
+**Ya hay:** memoria episódica en RAM con recuperación por coseno × recencia ×
+importancia, y almacén JSONL persistente con permisos 600, correcciones y borrado
+append-only ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** persistencia local en JSON/JSONL, alias de apps, hechos enseñados,
-flujo «No lo sé. ¿Me lo enseñas?», borrado/olvido y registro auditable. Decisiones
-abiertas en [DISENO.md](DISENO.md) (§19–§20).
+**Qué falta:** que el núcleo lea/escriba el JSONL en cada turno, perfil
+(`profile.json`), alias de apps, hechos enseñados, flujo «No lo sé. ¿Me lo
+enseñas?», olvido por antigüedad y registro auditable. Decisiones abiertas en
+[DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
 sesión y poder borrarlo con confirmación.
