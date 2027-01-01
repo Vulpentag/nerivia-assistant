@@ -43,15 +43,16 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 |---|---|---:|
 | `src/features.blood` | Tokens, features, FNV-1a, vector hash 256, coseno | 5 |
 | `src/classifier.blood` | Naive Bayes online, Laplace, softmax, `predict` | 3 |
+| `src/intents.blood` | Plantillas, motor de ejemplo y ejemplos generados | 8 |
 | `src/router.blood` | Evidencias, pesos por especialista, softmax | 6 |
 | `src/reflection.blood` | Reglas ELIZA, reflejo de pronombres, honestidad | 4 |
 | `src/memoria.blood` | Episodios, relevancia con decaimiento, top-k | 4 |
 | `src/crisis.blood` | Red de seguridad de crisis, estado de sesión, frases hechas | 5 |
-| `src/nucleo.blood` | Integración del turno, semilla NB, corrección, crisis | 12 |
-| **Total nuevo** | | **39** |
+| `src/nucleo.blood` | Integración del turno, semilla NB, confirmación, crisis | 15 |
+| **Total en módulos del núcleo** | | **50** |
 
-Con las pruebas que ya existían, las 4 de memoria persistente y las 5 de
-crisis, `blood test` suma **81 pruebas** en verde
+Con las pruebas que ya existían y las 4 de memoria persistente, `blood test`
+suma **85 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -106,11 +107,14 @@ línea **no se guardan entre invocaciones** todavía.
 - **Pesos del router fijos**: no se ajustan con recompensas del usuario.
   Tampoco hay todavía pesos aprendidos de respuestas (bandido/Thompson) en
   Blood; siguen en el boceto Python `prototipo/nerivia_mono.py`.
-- **Semilla NB escrita a mano**: son frases de ejemplo; aún no se generan
-  variantes automáticamente desde las plantillas de `intents.blood`.
-- **Umbrales provisionales**: la decisión de pedir confirmación o aclaración
-  no usa todavía entropía ni margen calibrado; el prototipo solo distingue
-  «orden con app desconocida» de «orden no entendida».
+- **Semilla NB**: se genera desde las plantillas de `intents.blood` (hasta 8
+  ejemplos por intención, repartidos entre variantes) y se completa con
+  ejemplos manuales para charla, memoria y desconocido. Aún faltan frases
+  reales y ajustar el peso para que las clases no queden desbalanceadas.
+- **Umbrales provisionales**: `CONF_MIN = 0.55` y `MARGIN_MIN = 0.15` marcan
+  `needs_confirmation` en órdenes sin plantilla; la CLI muestra
+  `confirmacion: si`. No están calibrados con corpus real ni existe todavía
+  un flujo de acción pendiente que espere un «sí» del usuario.
 - **Alias de apps**: no se aprende `X → app_id` ni se añaden `hotwords`.
 - **OpenCode**: el núcleo solo describe qué haría; no ejecuta procesos.
 - **Voz**: el helper de voz no llama todavía a este núcleo; el camino
@@ -124,12 +128,12 @@ línea **no se guardan entre invocaciones** todavía.
 
 ## Siguientes pasos
 
-1. Generar la semilla NB desde las plantillas y ampliar frases reales.
-2. Añadir umbrales de confianza/margen con tests que cubran «preguntar antes
-   de ejecutar».
-3. Conectar el almacén JSONL (`memoria_disco`) al núcleo y añadir perfil y
+1. Ampliar la semilla con frases reales y balancear clases; calibrar
+   `CONF_MIN`/`MARGIN_MIN` con un corpus pequeño y un flujo de confirmación
+   que espere respuesta antes de actuar.
+2. Conectar el almacén JSONL (`memoria_disco`) al núcleo y añadir perfil y
    olvido por antigüedad.
-4. Conectar `nucleo.respond` al helper de voz y medir latencia real,
+3. Conectar `nucleo.respond` al helper de voz y medir latencia real,
    manteniendo la red de crisis antes que cualquier otro experto.
 
 Cada paso debe venir con pruebas en Blood y actualizar este documento con lo

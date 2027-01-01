@@ -16,9 +16,14 @@ pub struct Turno {
     pub expert: str
     pub expert_confidence: f64
     pub response: str
+    pub needs_confirmation: bool
     pub nb_probs: Vec<(str, f64)>
     pub expert_probs: Vec<(str, f64)>
 }
+
+/// Umbrales provisionales para pedir confirmacion en vez de actuar a ciegas.
+pub const CONF_MIN: f64 = 0.55;
+pub const MARGIN_MIN: f64 = 0.15;
 
 pub struct Nucleo {
     pub nb: nerivia.classifier.NaiveBayes
@@ -27,9 +32,14 @@ pub struct Nucleo {
     pub turns: u64
 }
 
-fn seed_examples(mut nb: nerivia.classifier.NaiveBayes) {
-    // Semilla inicial escrita a mano. En el prototipo se ampliara generando
-    // variantes desde las plantillas de `src/intents.blood`.
+fn seed_examples(mut nb: nerivia.classifier.NaiveBayes, engine: nerivia.intents.Engine) {
+    // Semilla generada desde las plantillas de `src/intents.blood`: todas las
+    // variantes de abrir app, abrir OpenCode y continuar, repartidas de forma
+    // uniforme (hasta 30 por intencion).
+    for par in engine.examples(8).view_of() {
+        nb.observe(par.0, par.1)
+    }
+    // Ejemplos escritos a mano para clases que no tienen plantilla exacta.
     nb.observe("abre firefox", "abrir_app")
     nb.observe("abre la calculadora", "abrir_app")
     nb.observe("lanza el navegador", "abrir_app")
@@ -51,8 +61,9 @@ fn seed_examples(mut nb: nerivia.classifier.NaiveBayes) {
 }
 
 pub fn Nucleo.new() -> Nucleo {
+    let engine = nerivia.intents.demo_engine()
     let nb = nerivia.classifier.NaiveBayes.new()
-    seed_examples(mut nb)
+    seed_examples(mut nb, engine)
     Nucleo {
         nb,
         memory: nerivia.memoria.Memory.new(),
@@ -82,6 +93,7 @@ pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
             expert: "crisis",
             expert_confidence: 1.0,
             response: msg,
+            needs_confirmation: false,
             nb_probs: Vec.new<(str, f64)>(),
             expert_probs: Vec.new<(str, f64)>(),
         }
@@ -107,6 +119,10 @@ pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
     }
     let ev = nerivia.router.evidence(text, template, pred.intent, pred.confidence, pred.margin)
     let dec = nerivia.router.decide(ev)
+    let weak_nb = pred.confidence < CONF_MIN || pred.margin < MARGIN_MIN
+    let needs_confirmation = (dec.expert == "orden" || dec.expert == "opencode")
+        && template == ""
+        && (ev.order_verb || weak_nb || dec.expert == "opencode")
     let response = if dec.expert == "orden" {
         if template == "abrir_app" && slot.len() > 0 {
             "Vale, abriendo ${slot}."
@@ -150,6 +166,7 @@ pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
         expert: dec.expert,
         expert_confidence: dec.confidence,
         response,
+        needs_confirmation,
         nb_probs: pred.probs,
         expert_probs: dec.probs,
     }
@@ -261,4 +278,28 @@ test "la sesion recuerda el estado de crisis entre turnos" {
     assert b.expert == "crisis"
     assert b.response.contains("*4141")
     assert n.crisis.state == "alto"
+}
+
+test "una orden con app desconocida marca confirmacion" {
+    let n = Nucleo.new()
+    let t = n.respond("abre el bloc de notas", 1_700_100_000)
+    assert t.needs_confirmation
+}
+
+test "una orden clara y una tarea de opencode no piden confirmacion" {
+    let n = Nucleo.new()
+    let a = n.respond("Abre Firefox, por favor", 1_700_100_000)
+    assert !a.needs_confirmation
+    let b = n.respond("Abre OpenCode y escribe una funcion en Blood", 1_700_100_000)
+    assert !b.needs_confirmation
+    let c = n.respond("Me siento cansado", 1_700_100_000)
+    assert !c.needs_confirmation
+}
+
+test "la semilla generada cubre variantes de las plantillas" {
+    let n = Nucleo.new()
+    let t = n.respond("Lanza la calculadora, por favor", 1_700_100_000)
+    assert t.template == "abrir_app"
+    assert t.slot == "calculadora"
+    assert t.expert == "orden"
 }

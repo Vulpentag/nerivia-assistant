@@ -44,12 +44,17 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **81 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **85 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria del núcleo en RAM, pesos del router
       fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
       comandos locales) y CLI `nerivia chat ["<frase>"]`; maqueta gráfica sin red en
       `prototipo/chat/index.html` documentada en [CHAT-UI.md](CHAT-UI.md).
+- [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
+      ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
+      `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
+      marca órdenes dudosas sin plantilla con umbrales provisionales
+      (`CONF_MIN`, `MARGIN_MIN`) y la CLI muestra `confirmacion: si`.
 - [x] **Red de seguridad de crisis en Blood:** `src/crisis.blood`, integrada
       antes de ELIZA en `nucleo.respond` y en el chat; estado de sesión, frases
       hechas y teléfonos de Chile (`*4141`, `131`). Portada del boceto Python,
@@ -122,8 +127,8 @@ orden corta («abre Firefox») capturada después del wake y documentada en
 plantillas, softmax, router de especialistas, charla ELIZA, memoria episódica en RAM
 y 31 pruebas nuevas. Ver [NUCLEO.md](NUCLEO.md).
 
-**Qué falta:** generar la semilla NB desde las plantillas, calibrar umbrales de
-confianza/margen (pedir confirmación en vez de ejecutar a ciegas), conectar
+**Qué falta:** ampliar la semilla con frases reales y balancear clases, calibrar
+los umbrales con corpus real y un flujo de confirmación pendiente, conectar
 `nucleo.respond` al JSONL y al perfil, y conectar el núcleo al helper de voz.
 
 **Criterio de terminado:** una orden dudosa pide confirmación; lo enseñado sobrevive
@@ -153,7 +158,7 @@ sesión y poder borrarlo con confirmación.
 - [x] `src/router.blood`: router de especialistas y decisión por puntuación.
 - [x] `src/reflection.blood`, `src/memoria.blood`, `src/nucleo.blood`: turno integrado.
 - [x] Red de seguridad de crisis portada a Blood (`src/crisis.blood`).
-- [ ] Umbrales calibrados, semilla desde plantillas, persistencia JSONL y voz.
+- [ ] Umbrales calibrados con corpus real, persistencia JSONL y voz.
 
 ### Fase 2 · Memoria, conocimiento y conversación
 

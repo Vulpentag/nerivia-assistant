@@ -366,6 +366,9 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         for par in t.expert_probs.view_of() {
             std.sys.Stdio.write_out("  P(${par.0}) = ${par.1}\n")?
         }
+        if t.needs_confirmation {
+            std.sys.Stdio.write_out("confirmacion: si\n")?
+        }
         std.sys.Stdio.write_out("respuesta: ${t.response}\n")?
     } else if cmd == "chat" {
         run_chat(args)?

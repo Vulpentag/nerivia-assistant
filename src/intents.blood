@@ -372,6 +372,57 @@ pub fn Engine.match_text(e: Engine, text: str) -> Option<Match> {
     .None
 }
 
+fn variant_text(v: Variant) -> str {
+    let parts = Vec.new<str>()
+    for tok in v.tokens {
+        if tok.wild {
+            if tok.slot == "prompt" {
+                parts.push("una funcion en blood")
+            } else {
+                parts.push("algo")
+            }
+        } else if tok.text.len() > 0 {
+            parts.push(tok.text.clone())
+        }
+    }
+    std.text.join(parts, " ")
+}
+
+/// Genera ejemplos etiquetados a partir de las plantillas del motor.
+/// `max_per_intent` limita cuantos se devuelven (se reparten uniformemente
+/// entre todas las variantes expandidas). Sirve para sembrar el Naive Bayes
+/// sin mantener a mano una lista paralela de frases.
+pub fn Engine.examples(e: Engine, max_per_intent: u64) -> Vec<(str, str)> {
+    let out = Vec.new<(str, str)>()
+    if max_per_intent == 0 {
+        return out
+    }
+    for intent in e.intents {
+        let all = Vec.new<str>()
+        for template in intent.templates {
+            for v in expand_template(e, template, 0) {
+                let txt = variant_text(v)
+                if txt.len() > 0 {
+                    all.push(txt)
+                }
+            }
+        }
+        if all.len() == 0 {
+            continue
+        }
+        let raw_step = all.len() / max_per_intent
+        let step = if raw_step < 1 { 1 } else { raw_step }
+        let i: u64 = 0
+        let count: u64 = 0
+        while i < all.len() && count < max_per_intent {
+            out.push((all.get_cloned(i) ?? "", intent.name.clone()))
+            i += step
+            count += 1
+        }
+    }
+    out
+}
+
 /// Configuracion de ejemplo para pruebas y para el CLI `nerivia parse`.
 pub fn demo_engine() -> Engine {
     let e = Engine.new()
@@ -432,4 +483,25 @@ test "una orden desconocida no coincide" {
     let e = demo_engine()
     assert e.match_text("pon música").is_none()
     assert e.match_text("").is_none()
+}
+
+test "genera ejemplos etiquetados desde las plantillas" {
+    let e = demo_engine()
+    let ej = e.examples(20)
+    assert ej.len() > 0
+    let mut_abrir = false
+    let mut_opencode = false
+    let mut_continuar = false
+    for par in ej.view_of() {
+        if par.0.len() == 0 {
+            continue
+        }
+        if par.1 == "abrir_app" { mut_abrir = true }
+        if par.1 == "abrir_opencode" { mut_opencode = true }
+        if par.1 == "continuar" { mut_continuar = true }
+        let m = e.match_text(par.0) ?? Match { intent: "", slots: Map.new<str, str>() }
+        assert m.intent == par.1
+    }
+    assert mut_abrir && mut_opencode && mut_continuar
+    assert e.examples(0).len() == 0
 }
