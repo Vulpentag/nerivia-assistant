@@ -172,6 +172,12 @@ sesión y poder borrarlo con confirmación.
 - **Android:** salto mayor (servicio en primer plano, permisos de micrófono,
   batería, sin PipeWire/systemd). Lo realista es un cliente aparte que
   comparta protocolo/lógica con el núcleo, no el mismo daemon.
+- **Android TV:** versión aparte para salón/TV, con control por voz y foco en
+  acciones remotas; depende de que la base de Android exista.
+- **Ecosistema propio (opcional):** cuando Linux, Windows y Android tengan
+  releases estables, explorar coordinación entre dispositivos en la misma red
+  WiFi con autorización explícita en cada equipo. Sin nube y sin confianza
+  implícita.
 - **Condición:** primero Linux pre-alpha usable y la prueba de rendimiento
   de un mes; sin eso no se abre porte.
 
