@@ -41,7 +41,7 @@ Requisitos: Linux con PipeWire (`pw-record` / `pw-play`) y las herramientas de c
 habituales (`curl`, `unzip`, `clang`). El instalador **no usa `sudo`**.
 
 ```sh
-git clone https://github.com/TU-USUARIO/nerivia.git
+git clone https://github.com/Vulpentag/nerivia-assistant.git
 cd nerivia
 
 # Instala Blood, uv, Python 3.12, dependencias y modelos en ~/.local/share/nerivia
