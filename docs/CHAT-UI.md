@@ -49,7 +49,9 @@ Ese chat de terminal guarda los turnos en `~/.local/share/nerivia/memoria.jsonl`
 (salvo los de crisis) y los recupera en la siguiente ejecución. También usa
 `knowledge.jsonl` para el flujo «no sé → enséñame» (ver
 [CONOCIMIENTO.md](CONOCIMIENTO.md)) y `profile.json` para alias de apps (ver
-[PERFIL.md](PERFIL.md)). La maqueta HTML no lee ninguno de esos archivos.
+[PERFIL.md](PERFIL.md)). «Olvida lo que sabes de mí» pide confirmación y
+borra los tres archivos y la memoria de la sesión. La maqueta HTML no lee
+ninguno de esos archivos.
 
 ## Límites conocidos
 

@@ -125,6 +125,11 @@ pub fn Store.load(s: Store) -> Profile needs { std.sys.Fs } {
     }
 }
 
+/// Deja el perfil vacio (sin alias ni preferencias), conservando permisos 600.
+pub fn Store.wipe(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    s.save(default_profile())
+}
+
 pub fn Store.save(s: Store, p: Profile) -> Result<(), str> needs { std.sys.Fs } {
     let err = validate(p)
     if err.len() > 0 {

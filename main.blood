@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia olvidar --confirmar\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -423,6 +423,43 @@ fn run_perfil(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pro
     }
 }
 
+
+fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let confirmed = false
+    let i: u64 = 1
+    while i < args.len() {
+        if (args.get_cloned(i) ?? "") == "--confirmar" {
+            confirmed = true
+        }
+        i += 1
+    }
+    if !confirmed {
+        std.sys.Stdio.write_out("Esto borra memoria, conocimiento y perfil de forma permanente.\nEjecuta: nerivia olvidar --confirmar\n")?
+        return
+    }
+    let mem = open_memory_store()
+    let know = nerivia.knowledge.Store.default_store()
+    let prof = nerivia.profile.Store.default_store()
+    let err = ""
+    match mem.wipe() {
+        .Ok(_) => (),
+        .Err(e) => err = e,
+    }
+    match know.wipe() {
+        .Ok(_) => (),
+        .Err(e) => if err.len() == 0 { err = e },
+    }
+    match prof.wipe() {
+        .Ok(_) => (),
+        .Err(e) => if err.len() == 0 { err = e },
+    }
+    if err.len() > 0 {
+        std.sys.Stdio.eprintln("error: ${err}")
+    } else {
+        std.sys.Stdio.write_out("Listo. Borre memoria, conocimiento y perfil.\n")?
+    }
+}
+
 fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     let s = nerivia.chat.Session.new()
     let store = open_memory_store()
@@ -541,6 +578,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         run_conocimiento(args)?
     } else if cmd == "perfil" {
         run_perfil(args)?
+    } else if cmd == "olvidar" {
+        run_olvidar(args)?
     } else if cmd == "config" {
         let sub = args.get_cloned(1) ?? ""
         if sub == "get" {

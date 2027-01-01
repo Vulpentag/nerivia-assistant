@@ -70,8 +70,9 @@ borrar.
 - 📚 **Conocimiento enseñado (`knowledge.jsonl`):** cuando Nerivia no sabe una
   pregunta factual dice «No lo sé. ¿Me lo enseñas?» y guarda la respuesta con
   permisos `600`; la recupera después en el chat. Se corrige y borra con
-  líneas nuevas desde `nerivia conocimiento`; faltan olvido por antigüedad y
-  borrado total (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
+  líneas nuevas desde `nerivia conocimiento`. «Olvida lo que sabes de mí»
+  pide confirmación y borra memoria, conocimiento y perfil de forma permanente
+  (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
 - 👤 **Perfil y alias de apps (`profile.json`):** si pides abrir una app con un
   nombre desconocido, pregunta «¿Qué aplicación es?», guarda el alias con
   permisos `600` y lo resuelve en turnos posteriores. Aún no lanza apps reales
@@ -294,7 +295,8 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Memoria conectada al núcleo** — carga de recuerdos y guardado de episodios en `memoria.jsonl` salvo crisis.
 - [x] **«No sé → enséñame»** — `knowledge.jsonl` con permisos `600`, flujo en el chat y recuperación entre procesos (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
 - [x] **Perfil y alias de apps** — `profile.json` con permisos `600`, flujo «¿Qué aplicación es?» y resolución de alias (ver [docs/PERFIL.md](docs/PERFIL.md)).
-- [ ] **Olvido y corrección** — corrección/borrado de conocimiento, borrado total y olvido por antigüedad.
+- [x] **Corrección y olvido** — corrección/borrado append-only de conocimiento y borrado total confirmado de memoria, conocimiento y perfil.
+- [ ] **Olvido por antigüedad** — límite de episodios, compactación y poda de baja importancia.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

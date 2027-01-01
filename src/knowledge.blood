@@ -107,6 +107,19 @@ pub fn Store.ensure(s: Store) -> Result<(), str> needs { std.sys.Fs } {
     }
 }
 
+/// Borra fisicamente todo el conocimiento ensenado, dejando el archivo vacio
+/// con permisos 600. Se usa para «olvida lo que sabes de mi».
+pub fn Store.wipe(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    match s.ensure() {
+        .Err(e) => return .Err(e),
+        .Ok(_) => (),
+    }
+    match try { write_private(s.path, "")? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo borrar ${s.path}: ${e}"),
+    }
+}
+
 fn parse_line(line: str) -> Option<Entry> {
     let clean = line.trim()
     if clean.len() == 0 {

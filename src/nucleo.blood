@@ -120,6 +120,23 @@ fn find_note(notes: Vec<nerivia.memoria_disco.Registro>, query: str) -> Option<n
     .None
 }
 
+/// Olvida todo lo que el nucleo guarda del usuario: memoria de trabajo RAM,
+/// notas en memoria, estado de crisis y el archivo JSONL conectado. No toca
+/// conocimiento ensenado ni perfil (los borra quien orquesta «olvidar»).
+pub fn Nucleo.forget(mut n: Nucleo) -> Result<(), str> needs { std.sys.Fs } {
+    if n.store is .Some(store) {
+        match store.wipe() {
+            .Ok(_) => (),
+            .Err(e) => return .Err(e),
+        }
+    }
+    n.memory = nerivia.memoria.Memory.new()
+    n.notes = Vec.new<nerivia.memoria_disco.Registro>()
+    n.crisis = nerivia.crisis.Guard.new()
+    n.turns = 0
+    .Ok(())
+}
+
 /// Guarda el turno como episodio en el JSONL si el nucleo esta conectado.
 /// Los turnos de crisis no se persisten. Devuelve "" si no habia almacen.
 pub fn Nucleo.save_turn(n: Nucleo, t: Turno, timestamp: str) -> Result<str, str> needs { std.sys.Fs } {

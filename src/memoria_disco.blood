@@ -115,6 +115,20 @@ pub fn Store.ensure(s: Store) -> Result<(), str> needs { std.sys.Fs } {
     }
 }
 
+/// Borra fisicamente todo el contenido de la memoria, dejando el archivo vacio
+/// con permisos 600. Es la unica operacion que no es append-only: se usa para
+/// «olvida lo que sabes de mi», que debe eliminar los datos, no ocultarlos.
+pub fn Store.wipe(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    match s.ensure() {
+        .Err(e) => return .Err(e),
+        .Ok(_) => (),
+    }
+    match try { write_private(s.path, "")? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo borrar ${s.path}: ${e}"),
+    }
+}
+
 /// Reglas minimas de escritura. Devuelve "" si el registro es valido.
 pub fn validate(r: Registro) -> str {
     if r.write_mode != "owner_only" {

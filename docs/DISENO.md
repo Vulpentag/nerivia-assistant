@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 104/104; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 106/106; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -164,7 +164,7 @@ recordar y adaptar, no para alucinar.
 | Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
 | Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/crisis.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; crisis portada; memoria RAM + JSONL en CLI |
 | Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; faltan perfil y olvido |
-| Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat, corrección/borrado append-only desde CLI; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 4 pruebas; solo hechos |
+| Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat, corrección/borrado append-only desde CLI y borrado total confirmado; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 4 pruebas; solo hechos |
 | Perfil y alias | `src/profile.blood` + CLI `nerivia perfil`; `profile.json` permisos 600, flujo «¿Qué aplicación es?» en el chat; ver [PERFIL.md](PERFIL.md) | Prototipo verde; 2 pruebas; sin lanzador real de apps |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |

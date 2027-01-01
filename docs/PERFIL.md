@@ -117,7 +117,8 @@ la persistencia entre reinicios, la cancelación y la prioridad de crisis.
   normalización (`el visual` se guarda como `visual`).
 - `preferences` y `sessions` están reservadas; no hay perfil de estilo,
   preferencias de tono ni sesiones de OpenCode.
-- No hay borrado total «olvida lo que sabes de mí» desde el chat; se pueden
-  borrar alias con `perfil borrar` o el archivo completo a mano.
+- «Olvida lo que sabes de mí» (chat o `nerivia olvidar --confirmar`) deja el
+  perfil vacío, sin alias; también se puede borrar un alias con
+  `perfil borrar` o el archivo completo a mano.
 - La CLI `perfil` no imprime un resumen legible campo por campo: `mostrar`
   imprime el JSON y el número de alias.

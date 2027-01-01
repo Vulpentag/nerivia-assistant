@@ -75,6 +75,16 @@ fn is_question(text: str) -> bool {
     t.starts_with("que ") || t.starts_with("cual ") || t.starts_with("quien ") || t.starts_with("donde ") || t.starts_with("cuando ") || t.starts_with("como ") || t.starts_with("cuanto ") || t.starts_with("cuantos ") || t.starts_with("cuantas ")
 }
 
+fn is_yes(text: str) -> bool {
+    let t = nerivia.intents.normalize(text)
+    t == "si" || t == "sí" || t == "confirmo" || t == "borra" || t == "borralo" || t == "de acuerdo" || t == "ok"
+}
+
+fn is_forget_all(text: str) -> bool {
+    let t = nerivia.intents.normalize(text)
+    t == "olvida lo que sabes de mi" || t == "olvidar lo que sabes de mi" || t == "olvida todo lo que sabes de mi" || t == "borra lo que sabes de mi"
+}
+
 fn is_smalltalk(text: str) -> bool {
     let t = nerivia.intents.normalize(text)
     t == "hola" || t == "buenas" || t == "buenos dias" || t == "buenas tardes" || t == "buenas noches" || t == "como estas" || t == "que tal" || t == "quien eres" || t == "que eres" || t == "como te llamas" || t == "que puedes hacer" || t == "que sabes hacer" || t == "donde estas" || t == "estas ahi" || t == "me escuchas"
@@ -203,7 +213,17 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
     // Si estabamos esperando una respuesta a «¿Me lo enseñas?», la tomamos
     // como el hecho a guardar (salvo cancelacion explicita). No pasa por el
     // nucleo para no confundir la respuesta con una orden.
-    if s.pending_kind == "hecho" || s.pending_kind == "alias" {
+    if s.pending_kind.len() == 0 && is_forget_all(clean) {
+        s.pending_kind = "olvidar"
+        s.pending_question = ""
+        return Reply {
+            text: "Esto borrara memoria, conocimiento y perfil. ¿Confirmas? (si/no)",
+            expert: "sistema",
+            intent: "olvidar",
+            is_command: false,
+        }
+    }
+    if s.pending_kind == "hecho" || s.pending_kind == "alias" || s.pending_kind == "olvidar" {
         let kind = s.pending_kind.clone()
         let question = s.pending_question.clone()
         let crisis_now = s.nucleo.crisis.check(clean).is_some()
@@ -218,6 +238,49 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                 expert: "sistema",
                 intent: "",
                 is_command: true,
+            }
+        } else if kind == "olvidar" {
+            if !is_yes(clean) {
+                return Reply {
+                    text: "Vale, no borre nada.",
+                    expert: "sistema",
+                    intent: "olvidar",
+                    is_command: false,
+                }
+            }
+            let err = ""
+            match s.nucleo.forget() {
+                .Ok(_) => (),
+                .Err(e) => err = e,
+            }
+            if s.knowledge is .Some(kstore) {
+                match kstore.wipe() {
+                    .Ok(_) => (),
+                    .Err(e) => err = e,
+                }
+            }
+            if s.profile is .Some(pstore) {
+                match pstore.wipe() {
+                    .Ok(_) => (),
+                    .Err(e) => err = e,
+                }
+            }
+            if err.len() > 0 {
+                return Reply {
+                    text: "No pude borrar todo: ${err}",
+                    expert: "sistema",
+                    intent: "olvidar",
+                    is_command: false,
+                }
+            }
+            let response = "Listo. Borre memoria, conocimiento y perfil."
+            record(mut s, "tu", clean, "")
+            record(mut s, "nerivia", response.clone(), "sistema")
+            return Reply {
+                text: response,
+                expert: "sistema",
+                intent: "olvidar",
+                is_command: false,
             }
         } else if kind == "alias" {
             if s.profile is .Some(pstore) {
@@ -648,6 +711,88 @@ test "cancelar alias no guarda y crisis durante alias tiene prioridad" {
         assert rc.text.contains("*4141")
         assert s.pending_kind == ""
         assert prof.load().aliases.len() == 0
+        tmp.close()?
+    }
+}
+
+test "olvidar todo pide confirmacion, borra archivos y limpia la RAM" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let prof = nerivia.profile.Store.at("${tmp.path()}/profile.json")
+        assert prof.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        s.connect_profile(prof)
+        let _ = s.send("Abre Firefox, por favor")
+        let _ = s.send("Abre el visual")
+        let _ = s.send("Firefox")
+        let _ = s.send("¿Quien descubrio America?")
+        let _ = s.send("Cristobal Colon")
+        assert mem.effective().len() > 0
+        assert know.effective().len() == 1
+        assert prof.load().aliases.len() == 1
+        let r1 = s.send("olvida lo que sabes de mi")
+        assert s.pending_kind == "olvidar"
+        assert r1.text.contains("¿Confirmas?")
+        // Antes de confirmar no se borra nada.
+        assert mem.effective().len() > 0
+        let r2 = s.send("si")
+        assert r2.text == "Listo. Borre memoria, conocimiento y perfil."
+        assert s.pending_kind == ""
+        assert mem.effective().len() == 0
+        assert know.effective().len() == 0
+        assert prof.load().aliases.len() == 0
+        assert s.nucleo.memory.episodes.len() == 0
+        assert s.nucleo.notes.len() == 0
+        assert s.nucleo.turns == 0
+        assert nerivia.memoria_disco.is_private(mem.path)
+        assert nerivia.knowledge.Store.find(know, "quien descubrio america").is_none()
+        let s2 = Session.new()
+        s2.connect(mem)
+        s2.connect_knowledge(know)
+        s2.connect_profile(prof)
+        let r3 = s2.send("Abre el visual")
+        assert r3.text.contains("No conozco")
+        tmp.close()?
+    }
+}
+
+test "cancelar olvidar o crisis no borra nada" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let prof = nerivia.profile.Store.at("${tmp.path()}/profile.json")
+        assert prof.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        s.connect_profile(prof)
+        let _ = s.send("Abre Firefox, por favor")
+        let _ = s.send("olvida lo que sabes de mi")
+        let r = s.send("no")
+        assert r.text == "Vale, no borre nada."
+        assert s.pending_kind == ""
+        assert mem.effective().len() == 1
+        let _ = s.send("olvida lo que sabes de mi")
+        let rc = s.send("Me quiero morir")
+        assert rc.expert == "crisis"
+        assert rc.text.contains("*4141")
+        assert s.pending_kind == ""
+        assert mem.effective().len() == 1
         tmp.close()?
     }
 }
