@@ -1,0 +1,155 @@
+// Sesion de chat del prototipo de Nerivia.
+//
+// Envuelve al nucleo probabilistico y mantiene el historial de mensajes.
+// Tambien atiende comandos locales sencillos (`/ayuda`, `/historial`,
+// `/memoria`, `/salir`) sin tocar la red ni ejecutar acciones externas.
+namespace nerivia.chat
+
+pub const WELCOME: str = "Nerivia (prototipo local). Escribe una frase o /ayuda."
+pub const HELP: str = "Comandos: /ayuda  /historial  /memoria  /salir. Todo es local; no hay red, LLM ni GPU."
+pub const GOODBYE: str = "Hasta luego."
+
+pub struct Message {
+    pub role: str
+    pub text: str
+    pub expert: str
+}
+
+pub struct Reply {
+    pub text: str
+    pub expert: str
+    pub intent: str
+    pub is_command: bool
+}
+
+pub struct Session {
+    pub nucleo: nerivia.nucleo.Nucleo
+    pub history: Vec<Message>
+    pub next_ts: i64
+    pub closed: bool
+}
+
+pub fn Session.new() -> Session {
+    Session {
+        nucleo: nerivia.nucleo.Nucleo.new(),
+        history: Vec.new<Message>(),
+        next_ts: 1_700_000_000,
+        closed: false,
+    }
+}
+
+fn record(mut s: Session, role: str, text: str, expert: str) {
+    s.history.push(Message {
+        role: role.clone(),
+        text: text.clone(),
+        expert: expert.clone(),
+    })
+}
+
+/// Procesa una entrada del usuario y devuelve la respuesta a mostrar.
+pub fn Session.send(mut s: Session, text: str) -> Reply {
+    let clean = text.trim()
+    if clean.len() == 0 {
+        return Reply {
+            text: "Escribe algo o /ayuda.",
+            expert: "sistema",
+            intent: "",
+            is_command: true,
+        }
+    }
+    if clean == "/salir" {
+        s.closed = true
+        return Reply { text: GOODBYE, expert: "sistema", intent: "", is_command: true }
+    }
+    if clean == "/ayuda" {
+        return Reply { text: HELP, expert: "sistema", intent: "", is_command: true }
+    }
+    if clean == "/historial" {
+        let out = ""
+        if s.history.len() == 0 {
+            out = "Todavia no hay mensajes."
+        } else {
+            for m in s.history.view_of() {
+                out.push("${m.role}: ${m.text}\n")
+            }
+        }
+        return Reply { text: out.trim(), expert: "sistema", intent: "", is_command: true }
+    }
+    if clean == "/memoria" {
+        let count = s.history.len() / 2
+        return Reply {
+            text: "Turnos en esta sesion: ${count}.",
+            expert: "sistema",
+            intent: "",
+            is_command: true,
+        }
+    }
+    let turno = s.nucleo.respond(clean, s.next_ts)
+    s.next_ts += 60
+    record(mut s, "tu", clean, "")
+    record(mut s, "nerivia", turno.response, turno.expert)
+    Reply {
+        text: turno.response,
+        expert: turno.expert,
+        intent: turno.intent,
+        is_command: false,
+    }
+}
+
+/// Procesa un guion de lineas (para stdin por lotes o pruebas).
+pub fn Session.send_lines(mut s: Session, script: str) -> Vec<Reply> {
+    let out = Vec.new<Reply>()
+    for line in script.lines() {
+        let clean = line.trim()
+        if clean.len() == 0 {
+            continue
+        }
+        let r = s.send(clean)
+        out.push(r)
+        if s.closed {
+            break
+        }
+    }
+    out
+}
+
+test "la sesion responde ordenes y guarda historial" {
+    let s = Session.new()
+    let r = s.send("Abre Firefox, por favor")
+    assert r.text == "Vale, abriendo firefox."
+    assert r.expert == "orden"
+    assert !r.is_command
+    assert s.history.len() == 2
+    assert (s.history.get_cloned(0) ?? Message { role: "", text: "", expert: "" }).role == "tu"
+    assert (s.history.get_cloned(1) ?? Message { role: "", text: "", expert: "" }).role == "nerivia"
+}
+
+test "la sesion recuerda un turno anterior en memoria de trabajo" {
+    let s = Session.new()
+    let _ = s.send("Abre Firefox, por favor")
+    let r = s.send("recuerdas lo de firefox")
+    assert r.expert == "memoria"
+    assert r.text.contains("Firefox")
+}
+
+test "comandos locales no crean turnos" {
+    let s = Session.new()
+    let ayuda = s.send("/ayuda")
+    assert ayuda.is_command
+    assert ayuda.text.contains("/memoria")
+    assert s.history.len() == 0
+    let vacio = s.send("   ")
+    assert vacio.is_command
+    let historial = s.send("/historial")
+    assert historial.text == "Todavia no hay mensajes."
+    let memoria = s.send("/memoria")
+    assert memoria.text == "Turnos en esta sesion: 0."
+}
+
+test "salir cierra la sesion y detiene el guion" {
+    let s = Session.new()
+    let replies = s.send_lines("hola mundo\n/salir\nAbre Firefox")
+    assert replies.len() == 2
+    assert s.closed
+    assert (replies.get_cloned(1) ?? Reply { text: "", expert: "", intent: "", is_command: false }).text == GOODBYE
+}

@@ -7,7 +7,7 @@
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
-(69 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
+(73 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
 `classifier.blood`, `router.blood`, `reflection.blood`, `memoria.blood`,
 `nucleo.blood`; ver `docs/NUCLEO.md`), memoria JSONL persistente
 (`src/memoria_disco.blood`; ver `docs/MEMORIA.md`), CLI con `parse`, `nucleo`,

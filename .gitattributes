@@ -5,3 +5,7 @@
 *.jpg binary
 *.wav binary
 *.onnx binary
+
+# Lenguaje del nucleo (Blood). GitHub Linguist necesita registrar la extension
+# para mostrarla en la barra de lenguajes; se declara aqui para cuando exista.
+*.blood linguist-language=Blood linguist-detectable=true

@@ -65,6 +65,9 @@ borrar.
   con permisos `600`, correcciones y borrado append-only, y comandos
   explícitos de usuario (`memoria listar|buscar|hecho|corregir|borrar`). El
   núcleo todavía no la lee automáticamente (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
+- 💬 **Chat de terminal en Blood y maqueta gráfica:** `nerivia chat` mantiene
+  historial y comandos locales; `prototipo/chat/index.html` valida la interfaz
+  visual del chat sin red (ver [docs/CHAT-UI.md](docs/CHAT-UI.md)).
 - 🎛️ **Experimento gestual:** documentado y aislado, apagado por defecto.
 
 La guía de avance para continuar el proyecto está en
@@ -97,6 +100,9 @@ blood run -- nucleo "Abre Firefox, por favor"   # -> probabilidades y respuesta
 
 blood run -- memoria hecho "navegador_preferido" "firefox"
 blood run -- memoria listar
+
+blood run -- chat "Abre Firefox, por favor"
+xdg-open prototipo/chat/index.html   # maqueta visual del chat
 ```
 
 ## Hablar con Nerivia
@@ -235,7 +241,7 @@ blood run -- opencode "explica este error de compilación"
 ├── package.blood            paquete nerivia
 ├── src/                     núcleo Blood (intents, nlg, wake, voz, config, opencode, model_opt)
 ├── tools/                   helper de voz Python, pruebas y grabador
-├── prototipo/               boceto Python: ELIZA, crisis y Thompson
+├── prototipo/               boceto Python (ELIZA, crisis, Thompson) y chat/ (maqueta gráfica)
 ├── scripts/setup-tools.sh   instalación sin sudo de herramientas y modelos
 ├── assets/
 │   ├── blood.svg            logo de Blood
@@ -252,6 +258,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/PROGRESO.md](docs/PROGRESO.md) | **Empieza aquí:** hecho, en curso, pendiente y cómo seguir. |
 | [docs/NUCLEO.md](docs/NUCLEO.md) | Prototipo de núcleo en Blood: qué hace, cómo se usa y qué le falta. |
 | [docs/MEMORIA.md](docs/MEMORIA.md) | Memoria JSONL append-only: formato, permisos 600, comandos y límites. |
+| [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
 | [docs/FILOSOFIA.md](docs/FILOSOFIA.md) | Principios: mono con editor, ELIZA, honestidad, «no sé». |
@@ -269,6 +276,7 @@ blood run -- opencode "explica este error de compilación"
 - [ ] **Capturar la orden** tras el wake y actuar con una lista cerrada de acciones.
 - [x] **Prototipo de núcleo** — features, Naive Bayes, router, ELIZA y memoria en RAM (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
 - [x] **Memoria JSONL append-only** — `memoria.jsonl` + esquema, permisos `600`, correcciones y borrado con historial ([docs/MEMORIA.md](docs/MEMORIA.md)).
+- [x] **Chat y maqueta de interfaz** — sesión de chat en Blood y prototipo visual local ([docs/CHAT-UI.md](docs/CHAT-UI.md)).
 - [ ] **Conectar memoria al núcleo** — perfil, «no sé → enséñame» y hechos enseñados en el turno.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 

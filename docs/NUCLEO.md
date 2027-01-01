@@ -44,7 +44,7 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | **Total nuevo** | | **31** |
 
 Con las pruebas que ya existían y las 4 de memoria persistente, `blood test`
-suma **69 pruebas** en verde
+suma **73 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso

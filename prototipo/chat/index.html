@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nerivia · prototipo de chat</title>
+  <style>
+    :root {
+      --crema: #F7F3E8;
+      --papel: #FFFDF7;
+      --tinta: #1F1D1B;
+      --tenue: #6B655E;
+      --linea: #D9D2C3;
+      --acento: #B5533C;
+      --acento-suave: #F1DED7;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--crema);
+      color: var(--tinta);
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .app {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr) 250px;
+      min-height: 100vh;
+    }
+    .panel { border-right: 1px solid var(--linea); padding: 24px 20px; }
+    .panel:last-child { border-right: 0; border-left: 1px solid var(--linea); }
+    .marca { display: flex; align-items: center; gap: 10px; margin-bottom: 26px; }
+    .marca .sello {
+      width: 26px; height: 26px; border: 2px solid var(--tinta);
+      display: grid; place-items: center; font: 700 12px/1 ui-monospace, monospace;
+      color: var(--acento); background: var(--papel);
+    }
+    .marca strong { font: 700 20px/1 Georgia, serif; letter-spacing: .02em; }
+    .etiqueta {
+      margin: 22px 0 8px; font: 600 11px/1.2 ui-monospace, monospace;
+      letter-spacing: .12em; text-transform: uppercase; color: var(--tenue);
+    }
+    .panel p { margin: 0 0 10px; color: var(--tenue); font-size: 13.5px; }
+    .estado {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--linea); background: var(--papel);
+      padding: 7px 10px; font-size: 12.5px; color: var(--tinta);
+    }
+    .punto { width: 8px; height: 8px; background: var(--acento); border-radius: 50%; }
+    .sugerencias { display: grid; gap: 8px; margin-top: 10px; }
+    .chip {
+      text-align: left; background: var(--papel); border: 1px solid var(--linea);
+      padding: 9px 11px; font-size: 13px; line-height: 1.35;
+    }
+    .chip:hover, .chip:focus-visible { border-color: var(--acento); outline: none; }
+    .chat { display: flex; flex-direction: column; min-width: 0; }
+    .chat-cabecera {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+      padding: 20px 28px 16px; border-bottom: 1px solid var(--linea);
+    }
+    .chat-cabecera h1 { margin: 0; font: 600 22px/1.2 Georgia, serif; }
+    .chat-cabecera span { color: var(--tenue); font-size: 12.5px; }
+    .mensajes {
+      flex: 1; overflow-y: auto; padding: 24px 28px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .mensaje { max-width: min(620px, 88%); }
+    .mensaje .autor {
+      display: block; margin-bottom: 5px; font: 600 11px/1 ui-monospace, monospace;
+      letter-spacing: .1em; text-transform: uppercase; color: var(--tenue);
+    }
+    .burbuja {
+      border: 1px solid var(--linea); background: var(--papel);
+      padding: 11px 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .mensaje.tu { align-self: flex-end; }
+    .mensaje.tu .burbuja { background: var(--acento-suave); border-color: #D9B3A8; }
+    .mensaje.tu .autor { text-align: right; }
+    .mensaje.nerivia .burbuja { border-left: 3px solid var(--acento); }
+    .nota {
+      margin-top: 6px; color: var(--tenue); font-size: 12px;
+    }
+    .compositor {
+      display: flex; gap: 10px; padding: 16px 28px 22px;
+      border-top: 1px solid var(--linea); background: var(--crema);
+    }
+    .compositor input {
+      flex: 1; min-width: 0; background: var(--papel);
+      border: 1px solid var(--tinta); padding: 11px 13px;
+    }
+    .compositor input:focus { outline: 2px solid var(--acento); outline-offset: 1px; }
+    .enviar {
+      background: var(--tinta); color: var(--crema); border: 1px solid var(--tinta);
+      padding: 11px 18px; font-weight: 600;
+    }
+    .enviar:hover, .enviar:focus-visible { background: var(--acento); border-color: var(--acento); outline: none; }
+    .lista { margin: 0; padding-left: 17px; color: var(--tenue); font-size: 13.5px; }
+    .lista li { margin-bottom: 6px; }
+    .aviso {
+      margin-top: 16px; border: 1px solid var(--linea); background: var(--papel);
+      padding: 11px 12px; color: var(--tinta); font-size: 13px;
+    }
+    @media (max-width: 960px) {
+      .app { grid-template-columns: 1fr; }
+      .panel { border-right: 0; border-bottom: 1px solid var(--linea); }
+      .panel:last-child { border-left: 0; border-top: 1px solid var(--linea); }
+      .panel.lateral { display: none; }
+      .chat { min-height: 70vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="panel">
+      <div class="marca">
+        <span class="sello" aria-hidden="true">N</span>
+        <strong>Nerivia</strong>
+      </div>
+      <p>Prototipo de interfaz para conversar con el núcleo local.</p>
+      <div class="estado"><span class="punto" aria-hidden="true"></span> sin red · sin LLM · sin GPU</div>
+
+      <p class="etiqueta">Prueba una frase</p>
+      <div class="sugerencias">
+        <button class="chip" type="button" data-text="Abre Firefox, por favor">Abre Firefox, por favor</button>
+        <button class="chip" type="button" data-text="Me siento cansado">Me siento cansado</button>
+        <button class="chip" type="button" data-text="Abre OpenCode y escribe una función en Blood">Abre OpenCode y escribe una función</button>
+        <button class="chip" type="button" data-text="recuerdas lo de firefox">recuerdas lo de firefox</button>
+        <button class="chip" type="button" data-text="¿Eres humana o una IA?">¿Eres humana o una IA?</button>
+      </div>
+    </aside>
+
+    <main class="chat">
+      <header class="chat-cabecera">
+        <h1>Conversación</h1>
+        <span>prototipo visual · respuestas simuladas</span>
+      </header>
+      <section class="mensajes" id="mensajes" aria-live="polite" aria-label="Mensajes"></section>
+      <form class="compositor" id="form">
+        <label for="entrada" style="position:absolute;left:-9999px">Escribe tu frase</label>
+        <input id="entrada" type="text" autocomplete="off" placeholder="Escribe una frase o /ayuda" maxlength="300">
+        <button class="enviar" type="submit">Enviar</button>
+      </form>
+    </main>
+
+    <aside class="panel lateral">
+      <p class="etiqueta">Qué es real</p>
+      <ul class="lista">
+        <li>Paleta y tono del proyecto.</li>
+        <li>Flujo de chat con historial local.</li>
+        <li>Los mismos expertos del prototipo Blood.</li>
+      </ul>
+      <p class="etiqueta">Qué es maqueta</p>
+      <ul class="lista">
+        <li>Las respuestas se simulan en JavaScript.</li>
+        <li>No hay conexión con <code>nerivia chat</code>.</li>
+        <li>No guarda nada al recargar.</li>
+      </ul>
+      <div class="aviso">Nerivia no es una persona ni una terapeuta. Si no sabe, lo dice. Este prototipo no atiende crisis.</div>
+    </aside>
+  </div>
+
+  <script>
+    // Simulación local del núcleo para validar la interfaz. Sin fetch, sin red.
+    const mensajes = document.getElementById('mensajes');
+    const form = document.getElementById('form');
+    const entrada = document.getElementById('entrada');
+    const historial = [];
+    const expertos = { orden: 'orden', opencode: 'opencode', charla: 'charla', memoria: 'memoria', desconocido: 'desconocido' };
+
+    function burbuja(rol, texto, experto) {
+      const art = document.createElement('article');
+      art.className = 'mensaje ' + rol;
+      const autor = document.createElement('span');
+      autor.className = 'autor';
+      autor.textContent = rol === 'tu' ? 'Tú' : 'Nerivia · ' + (experto || 'sistema');
+      const cuerpo = document.createElement('div');
+      cuerpo.className = 'burbuja';
+      cuerpo.textContent = texto;
+      art.append(autor, cuerpo);
+      mensajes.append(art);
+      mensajes.scrollTop = mensajes.scrollHeight;
+    }
+
+    function normalizar(texto) {
+      return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9ñ\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function recordar() {
+      const previo = historial.find(h => h.intencion === 'abrir_app' && h.app);
+      if (!previo) return 'No tengo registro de eso.';
+      return 'Recuerdo: ' + previo.texto + ' (orden).';
+    }
+
+    function responder(texto) {
+      const t = normalizar(texto);
+      const limpio = texto.trim();
+      if (!t) return { text: 'Escribe algo o /ayuda.', expert: 'sistema' };
+      if (t === 'ayuda') return { text: 'Comandos: /ayuda  /historial  /memoria  /limpiar. Todo es local; no hay red, LLM ni GPU.', expert: 'sistema' };
+      if (t === 'historial') {
+        return { text: historial.length ? historial.map(h => (h.rol === 'tu' ? 'tú' : 'nerivia') + ': ' + h.texto).join('\n') : 'Todavía no hay mensajes.', expert: 'sistema' };
+      }
+      if (t === 'memoria') return { text: 'Turnos en esta sesión: ' + historial.filter(h => h.rol === 'tu').length + '.', expert: 'sistema' };
+      if (t === 'eres humana o una ia' || t === 'eres humano' || t === 'eres una ia' || t === 'eres un robot') {
+        return { text: 'No soy una persona. Soy un programa con reglas y memoria.', expert: 'charla' };
+      }
+      if (/\b(recuerdas|recordas|ayer|ultima vez|que abrimos)\b/.test(t)) {
+        return { text: recordar(), expert: 'memoria' };
+      }
+      if (/\b(abre|abrir|lanza|lanzar|inicia)\s+(?:el |la )?opencode\b/.test(t)) {
+        const idx = t.indexOf('opencode');
+        const resto = limpio.slice(limpio.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().indexOf('opencode') + 8).replace(/^[,\s]+/, '').replace(/^(y\s+)?(escribe|haz|crea|programa|pide)\s+/i, '');
+        return { text: resto ? 'Entendido. Prepararía OpenCode con: ' + resto + '.' : 'Suena a una tarea de código. ¿Qué necesitas?', expert: 'opencode' };
+      }
+      const abrir = t.match(/^(?:abre|abrir|lanza|lanzar|inicia)\s+(?:el |la )?(firefox|navegador|calculadora|terminal)\b/);
+      if (abrir) {
+        return { text: 'Vale, abriendo ' + abrir[1] + '.', expert: 'orden', intencion: 'abrir_app', app: abrir[1] };
+      }
+      if (/\b(abre|lanza|inicia)\b/.test(t)) {
+        return { text: 'Creo que quieres darme una orden, pero no reconozco la aplicación.', expert: 'orden' };
+      }
+      if (/\bme siento\s+(.+)$/.test(t)) {
+        const estado = t.match(/\bme siento\s+(.+)$/)[1];
+        return { text: '¿Por qué dices que te sientes ' + estado + '?', expert: 'charla' };
+      }
+      if (/\bme gusta\s+(.+)$/.test(t)) {
+        const gusto = t.match(/\bme gusta\s+(.+)$/)[1];
+        return { text: '¿Qué es lo que más te gusta de ' + gusto + '?', expert: 'charla' };
+      }
+      if (/^(quiero|mi|no puedo)\b/.test(t)) {
+        return { text: 'Cuéntame más sobre eso.', expert: 'charla' };
+      }
+      return { text: 'No lo sé; no tengo información sobre eso.', expert: 'desconocido' };
+    }
+
+    function enviar(texto) {
+      const limpio = texto.trim();
+      if (!limpio) return;
+      const nt = normalizar(limpio);
+      if (nt === 'limpiar') {
+        mensajes.replaceChildren();
+        historial.length = 0;
+        burbuja('nerivia', 'Conversación limpia.', 'sistema');
+        return;
+      }
+      burbuja('tu', limpio);
+      historial.push({ rol: 'tu', texto: limpio });
+      const r = responder(limpio);
+      burbuja('nerivia', r.text, expertos[r.expert] || r.expert);
+      historial.push({ rol: 'nerivia', texto: r.text, experto: r.expert });
+      if (r.intencion) historial.push({ rol: 'sistema', texto: limpio, intencion: r.intencion, app: r.app });
+    }
+
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const texto = entrada.value;
+      entrada.value = '';
+      enviar(texto);
+    });
+    document.querySelectorAll('.chip').forEach(btn => {
+      btn.addEventListener('click', () => { enviar(btn.dataset.text); entrada.focus(); });
+    });
+
+    burbuja('nerivia', 'Hola. Soy Nerivia, un prototipo local. Escribe una frase o /ayuda.', 'sistema');
+  </script>
+</body>
+</html>

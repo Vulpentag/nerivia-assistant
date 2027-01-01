@@ -306,6 +306,36 @@ fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pr
     }
 }
 
+
+fn run_chat(args: Vec<str>) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let s = nerivia.chat.Session.new()
+    std.sys.Stdio.write_out("${nerivia.chat.WELCOME}\n")?
+    let phrase = join_from(args, 1)
+    if phrase.len() > 0 {
+        let r = s.send(phrase)
+        std.sys.Stdio.write_out("nerivia> ${r.text}\n")?
+        return
+    }
+    let bytes = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let script = bytes.to_str() ?? ""
+    if script.trim().len() == 0 {
+        std.sys.Stdio.write_out("uso: nerivia chat \"<frase>\" (o pasa frases por stdin)\n")?
+        return
+    }
+    let replies = s.send_lines(script)
+    let idx: u64 = 0
+    for line in script.lines() {
+        let clean = line.trim()
+        if clean.len() == 0 || idx >= replies.len() {
+            continue
+        }
+        let r = replies.get_cloned(idx) ?? nerivia.chat.Reply { text: "", expert: "", intent: "", is_command: false }
+        std.sys.Stdio.write_out("tu> ${clean}\n")?
+        std.sys.Stdio.write_out("nerivia> ${r.text}\n")?
+        idx += 1
+    }
+}
+
 pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
     let args = std.os.args()
     let cmd = args.get_cloned(0) ?? ""
@@ -337,6 +367,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
             std.sys.Stdio.write_out("  P(${par.0}) = ${par.1}\n")?
         }
         std.sys.Stdio.write_out("respuesta: ${t.response}\n")?
+    } else if cmd == "chat" {
+        run_chat(args)?
     } else if cmd == "memoria" {
         run_memoria(args)?
     } else if cmd == "config" {

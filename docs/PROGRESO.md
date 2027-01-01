@@ -44,9 +44,12 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **69 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **73 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria del núcleo en RAM, pesos del router
       fijos, sin conexión con voz ni ejecución de OpenCode.
+- [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
+      comandos locales) y CLI `nerivia chat ["<frase>"]`; maqueta gráfica sin red en
+      `prototipo/chat/index.html` documentada en [CHAT-UI.md](CHAT-UI.md).
 - [x] **Memoria persistente JSONL:** `src/memoria_disco.blood` con
       `memoria.jsonl` + `memoria.schema.json` (modo 600), escritura atómica,
       correcciones y borrado por líneas nuevas, validación de `write_mode` y CLI
