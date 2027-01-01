@@ -153,8 +153,12 @@ recordar y adaptar, no para alucinar.
 | Repo Blood | `~/nara` con `package.blood` (`nara` 0.0.1, entry `nara.main`), `main.blood` | Hecho |
 | `src/intents.blood` | Plantillas `(a|b)`, `[opcional]`, `{lista:slot}`, `<regla>`, `{*:slot}` final; normalización español; `Engine.match_text` | Hecho, 7 tests |
 | `src/nlg.blood` | Gramática `#simbolo#`, alternativas ponderadas, variables, RNG determinista, `render_for` con fallback `situacion → prefijo → generico` | Hecho, 6 tests |
-| CLI | `blood run -- parse "<frase>"` y `blood run -- say <situacion> [app]` | Hecho |
-| Calidad | `blood check` OK, `blood test` 13/13, `blood lint` 0 avisos | Medido |
+| `src/wake.blood` | Wake `oye nara` / `hola nara` / `hey nara` como palabras seguidas; `nara` a secas y frases parecidas no activan; devuelve frase y resto normalizado | Hecho (rama `prototipo/voz`), 4 tests |
+| `src/voz.blood` | Gramática de respuestas habladas (`¿Sí? Dime.`, `Dime.`, `¿Sí?`, `Te escucho.`) y `response_for` | Hecho (rama `prototipo/voz`), 2 tests |
+| CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho (rama `prototipo/voz`) |
+| Helper de voz | `tools/nara_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho (rama `prototipo/voz`); falta voz real |
+| Pruebas de voz | `tools/test_nara_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
+| Calidad | `blood check` OK, `blood test` 19/19, `blood lint` 0 avisos | Medido (rama `prototipo/voz`) |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nara/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nara/models/` | Hecho |
@@ -172,6 +176,7 @@ recordar y adaptar, no para alucinar.
 | Medición | Resultado |
 |---|---|
 | Captura de micrófono con `pw-record` | Funciona: 61 430 bytes en 2 s a 16 kHz mono s16; prueba reciente con señal (RMS 328,7, pico 1486) |
+| Micrófono del portátil con `nara mic` (31-12-2026) | Fuente predeterminada: Ryzen HD Audio analógica, volumen 1.00; 2 s → RMS −27,3 dBFS, pico −13,2 dBFS; 3 s → RMS −27,0 dBFS, pico −11,6 dBFS; hay señal, falta confirmar voz humana |
 | `parecord` | No fiable aquí (0 bytes con `--raw`, solo cabecera con WAV): descartado |
 | Vosk, gramática de 2 palabras (nombre anterior Eris) | ~40–150 ms; sin falsos positivos en los distractores sintéticos probados |
 | Vosk, una sola palabra (nombre anterior Eris) | Falsos positivos con «eres» y «Abre OpenCode…» (incluso confianza 1,0): descartado |
@@ -192,9 +197,13 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 
 ### 3.3 Lo que todavía no existe
 
-- Helper de voz (`tools/nara_voice.py`): captura, wake, dictado, TTS y protocolo.
-  `tools/record_voice.py` solo graba audios para calibrar; no es el daemon.
-- Grabaciones con voz real: los WAV de calibración aún no se han hecho.
+- Helper de voz (`tools/nara_voice.py`): existe el prototipo en la rama
+  `prototipo/voz` (captura, wake, verificación, TTS y protocolo JSONL); faltan
+  el dictado de órdenes, la captura continua con búfer y el daemon.
+- Grabaciones con voz real: los WAV de calibración aún no se han hecho y el
+  wake con voz humana no está probado.
+- Soporte de modelo: idea para otra versión; formato sin decidir, no
+  implementado.
 - Modo música y modo gestual (§6.5): solo diseño y experimento en rama aparte;
   no existe integración con el daemon.
 - Núcleo probabilístico: `features`, `classifier`, `router`, `memory`,

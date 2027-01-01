@@ -1,7 +1,7 @@
 namespace nara
 
 fn usage() -> str {
-    "Uso:\n  nara parse \"<frase>\"\n  nara say <situacion> [app]\n"
+    "Uso:\n  nara parse \"<frase>\"\n  nara say <situacion> [app]\n  nara wake \"<texto>\"\n  nara run [--verify-model tiny|base|small] [--no-play]\n  nara mic\n"
 }
 
 fn demo_grammar() -> nara.nlg.Grammar {
@@ -14,19 +14,164 @@ fn demo_grammar() -> nara.nlg.Grammar {
     g
 }
 
-pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+fn join_from(args: Vec<str>, start: u64) -> str {
+    let parts = Vec.new<str>()
+    if args.len() > start {
+        for i in start..args.len() {
+            if args.get_cloned(i) is .Some(w) {
+                parts.push(w)
+            }
+        }
+    }
+    std.text.join(parts, " ")
+}
+
+@derive(std.Json)
+struct HelperEvent {
+    event: str
+    text: str
+    vosk: str
+    confidence: f64
+    message: str
+}
+
+@derive(std.Json)
+struct HelperCommand {
+    cmd: str
+    text: str
+}
+
+/// Extrae la primera linea terminada en '\n' de `pending` y la quita del buffer.
+fn take_line(mut pending: Vec<u8>) -> Option<str> {
+    let i: u64 = 0
+    while i < pending.len() {
+        if pending[i] == 10u8 {
+            let line_bytes = Vec.new<u8>()
+            let j: u64 = 0
+            while j < i {
+                line_bytes.push(pending[j])
+                j += 1
+            }
+            let rest = Vec.new<u8>()
+            let k: u64 = i + 1
+            while k < pending.len() {
+                rest.push(pending[k])
+                k += 1
+            }
+            pending.clear()
+            for b in rest {
+                pending.push(b)
+            }
+            let decoded = std.text.from_utf8(line_bytes) ?? ""
+            return .Some(decoded)
+        }
+        i += 1
+    }
+    .None
+}
+
+fn decode_event(line: str) -> Option<HelperEvent> needs { std.sys.Stdio } {
+    match try { std.json.decode<HelperEvent>(line)? } {
+        .Ok(ev) => .Some(ev),
+        .Err(err) => {
+            std.sys.Stdio.eprintln("[helper] evento JSON inválido: ${err}")
+            .None
+        }
+    }
+}
+
+fn run_voice() needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let home = std.sys.Env.var("HOME") ?? "."
+    let data = std.sys.Env.var("NARA_DATA") ?? "${home}/.local/share/nara"
+    let python = "${data}/venv/bin/python"
+    let script = std.sys.Env.var("NARA_VOICE_HELPER") ?? "tools/nara_voice.py"
+
+    let hcmd = std.sys.command(python)
+    std.sys.arg(mut hcmd, script)
+    std.sys.arg(mut hcmd, "listen")
+    if args.len() > 1 {
+        let extra_args = args.slice(1, args.len())
+        for extra in extra_args {
+            std.sys.arg(mut hcmd, extra)
+        }
+    }
+    let opts = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Pipe,
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Inherit,
+        own_group: false,
+        reset_sigpipe: false,
+    }
+    std.sys.Stdio.write_out("Nara escuchando (Ctrl+C para salir)\n") ?? ()
+    let child = std.sys.spawn_io(hcmd, opts)?
+
+    let pending = Vec.new<u8>()
+    let buf = std.bytes.Bytes.new()
+    let seed: u64 = 1
+    let running = true
+    while running {
+        buf.clear()
+        let got = match try { child.read_stdout_within(mut buf, 200_000_000)? } {
+            .Ok(n) => n,
+            .Err(std.sys.IoError { kind: std.sys.IoKind.TimedOut, .. }) => 0u64,
+            .Err(err) => {
+                std.sys.Stdio.eprintln("[helper] error de lectura: ${err}")
+                running = false
+                0u64
+            }
+        }
+        if got > 0 {
+            for i in 0..buf.len() {
+                pending.push(buf.byte(i))
+            }
+            loop {
+                let maybe = take_line(mut pending)
+                if maybe is .Some(line) {
+                    if line.len() == 0 {
+                        continue
+                    }
+                    if decode_event(line) is .Some(ev) {
+                        if ev.event == "ready" {
+                            std.sys.Stdio.write_out("[helper] listo (${ev.message})\n") ?? ()
+                        } else if ev.event == "heard" {
+                            std.sys.Stdio.write_out("[oido] ${ev.text} · vosk: ${ev.vosk} · confianza ${ev.confidence}\n") ?? ()
+                            if nara.voz.response_for(ev.text, seed) is .Some(reply) {
+                                std.sys.Stdio.write_out("Nara: ${reply}\n") ?? ()
+                                let reply_cmd = HelperCommand { cmd: "say", text: reply }
+                                let encoded = std.json.encode(reply_cmd)
+                                let out_line = std.bytes.of_str("${encoded}\n")
+                                child.write_all(out_line.view_of()) ?? ()
+                                seed += 1
+                            } else {
+                                std.sys.Stdio.write_out("[ignorado] no es la palabra clave\n") ?? ()
+                            }
+                        } else if ev.event == "spoken" {
+                            std.sys.Stdio.write_out("[voz] ${ev.text}\n") ?? ()
+                        } else if ev.event == "error" {
+                            std.sys.Stdio.eprintln("[helper] ${ev.message}")
+                        }
+                    }
+                } else {
+                    break
+                }
+            }
+        } else {
+            if (child.try_wait() ?? .None) is .Some(_) {
+                running = false
+            }
+        }
+    }
+    child.close_stdin()
+    let _out = child.close()?
+    std.sys.Stdio.write_out("Nara se detuvo.\n") ?? ()
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     let args = std.os.args()
     let cmd = args.get_cloned(0) ?? ""
     if cmd == "parse" {
-        let parts = Vec.new<str>()
-        if args.len() > 1 {
-            for i in 1..args.len() {
-                if args.get_cloned(i) is .Some(w) {
-                    parts.push(w)
-                }
-            }
-        }
-        let text = std.text.join(parts, " ")
+        let text = join_from(args, 1)
         let e = nara.intents.demo_engine()
         match e.match_text(text) {
             .Some(m) => {
@@ -45,6 +190,33 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
         let vars = Map.new<str, str>()
         vars.insert("app", app)
         std.sys.Stdio.write_out("${g.render_for(situation, vars, 7)}\n")?
+    } else if cmd == "wake" {
+        let text = join_from(args, 1)
+        if nara.wake.detect(text) is .Some(w) {
+            std.sys.Stdio.write_out("wake: ${w.phrase}\n")?
+            if w.rest.len() > 0 {
+                std.sys.Stdio.write_out("rest: ${w.rest}\n")?
+            }
+            let reply = nara.voz.response_for(text, 1) ?? ""
+            std.sys.Stdio.write_out("respuesta: ${reply}\n")?
+        } else {
+            std.sys.Stdio.write_out("sin wake\n")?
+        }
+    } else if cmd == "run" {
+        run_voice()?
+    } else if cmd == "mic" {
+        let home = std.sys.Env.var("HOME") ?? "."
+        let data = std.sys.Env.var("NARA_DATA") ?? "${home}/.local/share/nara"
+        let python = "${data}/venv/bin/python"
+        let script = std.sys.Env.var("NARA_VOICE_HELPER") ?? "tools/nara_voice.py"
+        let mcmd = std.sys.command(python)
+        std.sys.arg(mut mcmd, script)
+        std.sys.arg(mut mcmd, "mic-check")
+        let out = std.sys.Process.run_status(mcmd)?
+        std.sys.Stdio.write_out(out.stdout)?
+        if out.stderr.len() > 0 {
+            std.sys.Stdio.eprintln(out.stderr)
+        }
     } else {
         std.sys.Stdio.write_out(usage())?
     }

@@ -1,0 +1,91 @@
+// Deteccion de la palabra clave de Nara sobre texto ya transcrito.
+//
+// Forma parte del camino critico en Blood: el helper de voz propone texto,
+// pero aqui se decide si contiene `oye nara`, `hola nara` o `hey nara` como
+// palabras seguidas. `nara` a secas no despierta.
+namespace nara.wake
+
+pub struct Wake {
+    pub phrase: str
+    pub rest: str
+}
+
+fn is_prefix(word: str) -> bool {
+    word == "oye" || word == "hola" || word == "hey"
+}
+
+/// Busca una frase de wake como palabras seguidas y devuelve lo que resta.
+pub fn detect(text: str) -> Option<Wake> {
+    let norm = nara.intents.normalize(text)
+    if norm.len() == 0 {
+        return .None
+    }
+    let words = Vec.new<str>()
+    for w in norm.split(" ") {
+        if w.len() > 0 {
+            words.push(w.clone())
+        }
+    }
+    let i: u64 = 0
+    while i + 1 < words.len() {
+        let a = words.get_cloned(i) ?? ""
+        let b = words.get_cloned(i + 1) ?? ""
+        if is_prefix(a) && b == "nara" {
+            let phrase = "${a} ${b}"
+            let rest_parts = Vec.new<str>()
+            let j: u64 = i + 2
+            while j < words.len() {
+                let w = words.get_cloned(j) ?? ""
+                if w.len() > 0 {
+                    rest_parts.push(w)
+                }
+                j += 1
+            }
+            let rest = std.text.join(rest_parts, " ")
+            return .Some(Wake { phrase, rest })
+        }
+        i += 1
+    }
+    .None
+}
+
+test "detecta las tres frases de wake aunque cambien signos y mayusculas" {
+    let a = detect("Oye Nara") ?? Wake { phrase: "", rest: "" }
+    assert a.phrase == "oye nara"
+    let b = detect("¡Hola, Nara!") ?? Wake { phrase: "", rest: "" }
+    assert b.phrase == "hola nara"
+    let c = detect("Hey Nara.") ?? Wake { phrase: "", rest: "" }
+    assert c.phrase == "hey nara"
+}
+
+test "conserva el resto de la frase normalizado" {
+    let w = detect("Oye Nara, abre Firefox") ?? Wake { phrase: "", rest: "" }
+    assert w.phrase == "oye nara"
+    assert w.rest == "abre firefox"
+}
+
+test "no despierta con nara sola ni con frases parecidas" {
+    let distractores = [
+        "Nara",
+        "Nara, abre Firefox",
+        "Oye, nada",
+        "Oye, clara",
+        "Oye, cara",
+        "Oye, Mara",
+        "Oye, nariz",
+        "Oye, naranja",
+        "Hola, María",
+        "Eres muy listo",
+        "Oye, abre el navegador",
+        "Hola, Sara",
+    ]
+    for text in distractores {
+        assert detect(text).is_none()
+    }
+}
+
+test "exige que las palabras del wake sean seguidas" {
+    assert detect("oye por favor nara").is_none()
+    assert detect("nara oye").is_none()
+    assert detect("").is_none()
+}

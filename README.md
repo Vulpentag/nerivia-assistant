@@ -9,13 +9,16 @@ Diseño completo, diagramas, hoja de ruta y decisiones: [docs/DISENO.md](docs/DI
 
 Otros documentos: [Filosofía](docs/FILOSOFIA.md), [Matemáticas](docs/MATEMATICAS.md),
 [Guía para IA](docs/PARA-IA.md), [Voz del dueño](docs/VOZ-DUENO.md),
+[Prototipo de voz](docs/PROTOTIPO-VOZ.md),
 [Análisis del PC](docs/ANALISIS-PC.md) y [OSS](docs/OSS.md).
 
 Estado: **fase 0 completada** (análisis del equipo, herramientas instaladas,
 núcleo de intenciones + generador de respuestas en Blood, renombrado a Nara,
-documentos nuevos y prototipo Python de charla/crisis). Todavía no escucha por
-el micrófono ni hay daemon de voz. El proyecto será open source en GitHub más
-adelante; por ahora es local (git ya inicializado).
+documentos nuevos y prototipo Python de charla/crisis) y **prototipo de voz
+básico** en la rama `prototipo/voz`: escucha por micrófono, detecta «oye/hola/hey
+Nara» y responde con voz local. Falta la prueba con voz humana real y el daemon.
+El proyecto será open source en GitHub más adelante; por ahora es local (git ya
+inicializado).
 
 ## Qué funciona ya
 
@@ -34,12 +37,37 @@ blood run -- parse "Abre OpenCode y escribe una función en Blood que sume dos n
 blood run -- say abrir_ok Firefox
 # Hecho, abro Firefox.
 
-blood test   # 13 tests: normalización, plantillas, comodines, NLG y CLI
+blood run -- wake "Oye Nara"
+# wake: oye nara
+# respuesta: ¿Sí? Dime.
+
+blood run -- wake "Oye nada"
+# sin wake
+
+blood test   # 19 tests: plantillas, NLG, wake, voz y CLI
 ```
 
 El CLI `nara parse` usa una configuración de ejemplo (apps y plantillas); la
-carga desde `~/.config/nara/config.toml` y la voz llegan en las siguientes
-fases.
+carga desde `~/.config/nara/config.toml` y las acciones llegan en las
+siguientes fases.
+
+## Prototipo de voz
+
+En la rama `prototipo/voz`, Nara ya responde a su nombre por voz con el
+micrófono del PC (detalles y límites en
+[docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md)):
+
+```sh
+blood run -- mic          # medir 3 s de micrófono (RMS y pico en dBFS)
+blood run -- run          # escuchar y responder a «Oye Nara», «Hola Nara» o «Hey Nara»
+```
+
+El helper `tools/nara_voice.py` captura con `pw-record`, propone candidatos de
+wake con Vosk, verifica con Whisper `tiny` y habla con Piper + `pw-play`; el
+núcleo Blood (`src/wake.blood`, `src/voz.blood`) decide si el texto es el wake
+y qué responder. Todavía no ejecuta órdenes ni guarda audio. El **soporte de
+modelo** queda para otra versión: el formato aún no está decidido y no se
+implementa aquí.
 
 ## Prototipo Python y experimentos
 
@@ -135,6 +163,10 @@ src/intents.blood       plantillas de frase, inspiradas en HassIL
 src/nlg.blood           gramática de respuestas, inspirada en Tracery
 prototipo/nara_mono.py  boceto Python: ELIZA, crisis y Thompson (no es el núcleo)
 prototipo/test_nara.py  pruebas del prototipo Python
+src/wake.blood          detección de «oye/hola/hey nara» sobre texto (camino crítico)
+src/voz.blood           gramática de respuestas habladas básicas
+tools/nara_voice.py     helper de voz: pw-record, Vosk, Whisper, Piper, eventos JSONL
+tools/test_nara_voice.py pruebas sin micrófono del helper de voz
 tools/record_voice.py   grabador local de voz real (silencio y música)
 tools/requirements.txt  dependencias Python fijadas (vosk, faster-whisper, piper-tts)
 scripts/setup-tools.sh  instalación sin sudo de Blood, uv, Python y modelos
@@ -143,6 +175,7 @@ docs/FILOSOFIA.md       principios: mono con editor, ELIZA, privacidad, «no sé
 docs/MATEMATICAS.md     algoritmos y límites (Bayes, Thompson, coseno, entropía)
 docs/PARA-IA.md         guía breve para continuar el proyecto
 docs/VOZ-DUENO.md       propuesta de filtro por voz del dueño
+docs/PROTOTIPO-VOZ.md   comandos, protocolo y mediciones del prototipo de voz
 docs/ANALISIS-PC.md     análisis del equipo y resultados medidos
 docs/OSS.md             proyectos open source evaluados y qué adaptar
 THIRD_PARTY_NOTICES.md  atribuciones y licencias
@@ -168,9 +201,10 @@ La reproducción usa `pw-play`. No hace falta `ffmpeg`: Piper escribe WAV y
 
 ## Próximas fases
 
-0. **Experimentos en ramas aparte**: grabar voz real (20 llamadas + 20 frases
-   parecidas, en silencio y con música) para calibrar el wake; prototipar dos
-   aplausos y comparar palma abierta vs «T» sin guardar imágenes.
+0. **Experimentos en ramas aparte**: probar el prototipo de voz con voz humana
+   real (llamadas al nombre y frases parecidas) y grabar 20 + 20 audios en
+   silencio y con música para calibrar el wake; el experimento de gestos
+   (dos aplausos y palma vs «T» sin guardar imágenes) queda en su rama.
 1. **Núcleo probabilístico** (`text`, `features`, `classifier`, `router`):
    features hasheadas, Naive Bayes online + plantillas, softmax y router de
    especialistas, con tests.
@@ -178,8 +212,9 @@ La reproducción usa `pw-play`. No hace falta `ffmpeg`: Piper escribe WAV y
    `reflection`, `dialogue`, `learner`, `style`): alias, hechos y órdenes
    enseñadas, flujo «no sé → enseñar», charla reflexiva, pesos aprendidos,
    olvido.
-3. **Voz y acciones** (`tools/`, `actions`): helper Python con protocolo JSONL,
-   wake en dos etapas, lanzador de apps sin shell y puente con `opencode run`.
+3. **Voz y acciones** (`tools/`, `actions`): el prototipo de voz ya tiene
+   helper JSONL, wake en dos etapas y respuesta TTS; faltan captura de órdenes,
+   lanzador de apps sin shell y puente con `opencode run`.
 4. **Producto**: configuración TOML, CLI de memoria, servicio systemd de
    usuario y afinado con voz real.
 5. **Publicación open source** (más adelante): CI con `blood check`/`blood test`/

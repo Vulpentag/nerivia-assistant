@@ -2,8 +2,14 @@
 Leer: este archivo, DISENO.md, MATEMATICAS.md y FILOSOFIA.md.
 
 ## Estado
-Según los documentos: intenciones y generador de respuestas en Blood (13 tests). El código
-Blood no está en este ZIP. prototipo/nara_mono.py es un boceto en Python. Lo demás es propuesto.
+Repo local `~/nara` con git. En `main`: intenciones, NLG y CLI en Blood (13 tests),
+prototipo Python `prototipo/nara_mono.py`, grabador `tools/record_voice.py` y docs.
+En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara.
+En la rama `prototipo/voz`: prototipo básico de voz (19 tests en Blood):
+`src/wake.blood`, `src/voz.blood`, `tools/nara_voice.py` y
+`tools/test_nara_voice.py`; escucha con Vosk/Whisper, responde con Piper y falta
+probar con voz humana real. El soporte de modelo queda para otra versión
+(formato sin decidir). Lo demás es propuesto.
 
 ## Sistema
 ```mermaid

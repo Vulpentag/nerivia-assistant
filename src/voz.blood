@@ -1,0 +1,41 @@
+// Respuestas habladas basicas del prototipo de voz.
+namespace nara.voz
+
+/// Gramatica de respuestas del prototipo; el nucleo elige el texto y el
+/// helper solo lo sintetiza y reproduce.
+pub fn grammar() -> nara.nlg.Grammar {
+    let g = nara.nlg.Grammar.new()
+    g.add("wake", "¿Sí? Dime.", 5)
+    g.add("wake", "Dime.", 2)
+    g.add("wake", "¿Sí?", 1)
+    g.add("wake", "Te escucho.", 1)
+    g.add("generico", "No entendí.", 1)
+    g
+}
+
+/// Si `text` contiene el wake, devuelve una respuesta; si no, `.None`.
+pub fn response_for(text: str, seed: u64) -> Option<str> {
+    if nara.wake.detect(text) is .Some(w) {
+        let vars = Map.new<str, str>()
+        vars.insert("frase", w.phrase)
+        return .Some(grammar().render("wake", vars, seed))
+    }
+    .None
+}
+
+test "responde cuando lo llaman por su nombre" {
+    let a = response_for("Oye Nara", 1) ?? ""
+    let b = response_for("Hola Nara", 2) ?? ""
+    let c = response_for("Hey Nara", 3) ?? ""
+    assert a.len() > 0
+    assert b.len() > 0
+    assert c.len() > 0
+    let c = response_for("Oye Nara", 1) ?? ""
+    assert a == c
+}
+
+test "no responde a frases que no son el wake" {
+    assert response_for("Oye nada", 1).is_none()
+    assert response_for("Nara", 1).is_none()
+    assert response_for("Oye, abre el navegador", 1).is_none()
+}
