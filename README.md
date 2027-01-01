@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Nerivia — asistente de voz local para Linux, escrita en Blood" width="100%">
+  <img src="assets/svg/banner.svg" alt="Nerivia. Un camino que se hace contigo." width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/sellos.svg" alt="Sellos del proyecto Nerivia" width="100%">
 </p>
 
 <p align="center">
@@ -20,12 +24,28 @@ Thompson, similitud por coseno, ELIZA) para entender, recordar y aprender de ti.
 Todo ocurre en tu equipo: **sin nube, sin LLM y sin GPU en el camino crítico**. Lo que
 aprende se queda en local, se puede revisar, corregir y borrar.
 
+<p align="center">
+  <img src="assets/svg/nombre.svg" alt="El nombre Nerivia" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/separador.svg" alt="" width="100%">
+</p>
+
 ---
 
 ## 📊 Progreso del proyecto
 
 <p align="center">
-  <img src="assets/progress.svg" alt="Progreso del proyecto Nerivia: fase 0 completada, prototipo de voz en curso, aprendizaje y memoria en diseño" width="100%">
+  <img src="assets/svg/estado-pruebas.svg" alt="Estado real de las pruebas" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/progress.svg" alt="Progreso del proyecto Nerivia: fase 0 completada, prototipo de voz en curso, aprendizaje y memoria en diseño" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/contribucion.svg" alt="Cómo contribuir" width="100%">
 </p>
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
@@ -41,7 +61,7 @@ aprende se queda en local, se puede revisar, corregir y borrar.
 
 | Área | Estado |
 |---|---|
-| 🎙️ **Wake por voz** | Responde a **«Oye Neri»**, **«Hola Neri»** y **«Hey Neri»** con voz local. Probado en vivo con voz humana real. |
+| 🎙️ **Wake por voz** | Respondido en vivo con voz real a **«Oye Neri»** (3/3 llamadas). Las variantes **«Hola Neri»** y **«Hey Neri»** están en pruebas con voz real; el wake por texto funciona para las tres. |
 | 🧩 **Núcleo en Blood** | Plantillas de intención (`intents.blood`), gramática de respuestas (`nlg.blood`), wake (`wake.blood`) y voz (`voz.blood`). 19 tests. |
 | 🛡️ **Privacidad** | No guarda audio del micrófono, no envía datos a la red y no ejecuta shell dictado por voz. |
 | 🧠 **Aprendizaje (diseño)** | Memoria local, conocimiento enseñado, «no sé / enséñame» y charla reflexiva. Boceto en Python y diseño completo en [docs/DISENO.md](docs/DISENO.md). |
@@ -106,9 +126,25 @@ texto en voz; la decisión siempre vuelve a Blood.
 
 Nerivia tiene identidad visual propia:
 
-- **`assets/banner.svg`**: portada del proyecto, con ondas de voz y el nombre.
+- **`assets/svg/banner.svg`**: portada del proyecto (fondo crema `#F7F3E8`, tinta `#1F1D1B`, acento `#B5533C`; sin degradados, brillos, 3D, robots, cerebros ni ondas de voz genéricas). *(aprobada, sin alterar)*
 - **`assets/blood.svg`**: logo oficial de Blood, proyecto MIT.
-- **`assets/progress.svg`**: barra de progreso orientativa, no genérica (patrones geométricos sutiles, gradientes orbitales, etiquetas legibles).
+- **`assets/svg/progress.svg`**: barra de progreso orientativa, con la misma paleta crema.
+- **Estructura de assets SVG** (en `assets/svg/`):
+  - `banner.svg` – portada del proyecto
+  - `sellos.svg` – sellos de estado y licencia
+  - `separador.svg` – separador visual
+  - `nombre.svg` – origen del nombre "Nerivia"
+  - `filosofia.svg` – principios del proyecto
+  - `arquitectura.svg` – arquitectura del sistema
+  - `equipo.svg` – hardware del equipo de desarrollo
+  - `mono-editor.svg` – aprendizaje con muestra de Thompson
+  - `aprendizaje.svg` – muestreo de Thompson y beta
+  - `voz-aprendizaje.svg` – voz y aprendizaje
+  - `memoria-baul.svg` – memoria local y baúl de conocimiento
+  - `seguridad.svg` – límites y cuidados
+  - `estado-pruebas.svg` – estado real de las pruebas
+  - `contribucion.svg` – cómo contribuir
+  - `footer.svg` – pie de página
 - **Futuro**: avatar 2D/3D opcional en glTF/VRM, configurables por el usuario y optimizados para CPU integrada.
 
 ## 🎤 Configuración de voz y personalidad
@@ -159,6 +195,10 @@ entrada para no despertarse con su propia voz.
 
 ## 🌱 Filosofía
 
+<p align="center">
+  <img src="assets/svg/filosofia.svg" alt="Filosofía del proyecto Nerivia" width="100%">
+</p>
+
 > ### Un camino que se hace contigo.
 >
 > Nerivia no llega sabiéndolo todo: aprende de lo que le enseñas, de lo que valoras y de
@@ -177,9 +217,37 @@ Sus ideas: el **mono con editor** (proponer, seleccionar, recordar), **ELIZA** (
 sin fingir comprensión), **Turing**, la **habitación china** y **Blood** (un lenguaje
 joven para un proyecto que también está aprendiendo).
 
+<p align="center">
+  <img src="assets/svg/mono-editor.svg" alt="El mono con editor: proponer, seleccionar y recordar" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/aprendizaje.svg" alt="Aprendizaje con muestreo de Thompson" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/voz-aprendizaje.svg" alt="Voz y aprendizaje" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/memoria-baul.svg" alt="Memoria local y baúl de conocimiento" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/seguridad.svg" alt="Seguridad, límites y cuidados" width="100%">
+</p>
+
 📖 Filosofía completa: **[docs/FILOSOFIA.md](docs/FILOSOFIA.md)**.
 
 ## 🧭 Cómo funciona
+
+<p align="center">
+  <img src="assets/svg/arquitectura.svg" alt="Arquitectura del sistema Nerivia" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/svg/equipo.svg" alt="Equipo de desarrollo" width="100%">
+</p>
 
 ```mermaid
 flowchart LR
@@ -201,11 +269,14 @@ flowchart LR
 
 ```text
 .
-├── main.blood                  CLI de Blood: parse, say, wake, mic, run, diagnose
+├── main.blood                  CLI de Blood: parse, say, wake, config, opencode, mic, run, diagnose
 ├── package.blood               paquete nerivia
 ├── src/
+│   ├── config.blood            configuración local (voz, personalidad, velocidad, verificador)
 │   ├── intents.blood           plantillas de frase (inspiradas en HassIL)
+│   ├── model_opt.blood         presupuesto de modelos 3D (glTF/GLB)
 │   ├── nlg.blood               gramática de respuestas (inspirada en Tracery)
+│   ├── opencode.blood          puente seguro con OpenCode (sin --auto)
 │   ├── wake.blood              detección de «oye/hola/hey neri» en texto
 │   └── voz.blood               respuestas habladas y selección ponderada
 ├── tools/
@@ -219,9 +290,24 @@ flowchart LR
 ├── scripts/
 │   └── setup-tools.sh          instalación sin sudo de herramientas y modelos
 ├── assets/
-│   ├── banner.svg              portada del proyecto
 │   ├── blood.svg               logo de Blood
-│   └── progress.svg            barra de progreso del proyecto
+│   └── svg/
+│       ├── banner.svg          portada del proyecto (aprobada, sin alterar)
+│       ├── sellos.svg          sellos de estado y licencia
+│       ├── separador.svg       separador visual
+│       ├── nombre.svg          origen del nombre "Nerivia"
+│       ├── filosofia.svg       principios del proyecto
+│       ├── arquitectura.svg    arquitectura del sistema
+│       ├── mono-editor.svg     aprendizaje con muestra de Thompson
+│       ├── aprendizaje.svg     muestreo de Thompson y beta
+│       ├── seguridad.svg       límites y cuidados
+│       ├── equipo.svg          hardware del equipo de desarrollo
+│       ├── progress.svg        barra de progreso del proyecto
+│       ├── footer.svg          pie de página
+│       ├── voz-aprendizaje.svg voz y aprendizaje
+│       ├── memoria-baul.svg    memoria local y baúl de conocimiento
+│       ├── estado-pruebas.svg  estado real de las pruebas
+│       └── contribucion.svg    cómo contribuir
 ├── docs/
 │   ├── PROGRESO.md             guía de avance y continuación para terceros
 │   ├── FILOSOFIA.md            principios del proyecto
@@ -287,3 +373,7 @@ adaptados de otros proyectos están citados en
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Piper es GPL-3.0 y se usa como programa
 externo, sin enlazar ni copiar su código. El logo de Blood pertenece al proyecto
 [Blood](https://github.com/anomalyco/blood) (MIT).
+
+<p align="center">
+  <img src="assets/svg/footer.svg" alt="Nerivia" width="100%">
+</p>

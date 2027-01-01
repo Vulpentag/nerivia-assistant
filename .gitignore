@@ -11,3 +11,8 @@
 models/
 tools/__pycache__/
 *.pyc
+
+# Grabaciones y memoria local (no versionar)
+*.wav
+*.opus
+nerivia_mono.json
