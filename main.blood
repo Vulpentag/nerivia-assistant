@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -329,14 +329,14 @@ fn run_conocimiento(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.s
         return
     }
     if sub == "listar" {
-        let items = store.load()
+        let items = store.effective()
         for e in items.view_of() {
             print_knowledge_entry(e.clone())?
         }
         std.sys.Stdio.write_out("${items.len()} conocimiento(s)\n")?
     } else if sub == "buscar" {
         let query = join_from(args, 2)
-        match nerivia.knowledge.lookup(store.load(), query) {
+        match nerivia.knowledge.lookup(store.effective(), query) {
             .Some(e) => print_knowledge_entry(e)?,
             .None => std.sys.Stdio.write_out("sin coincidencia\n")?,
         }
@@ -348,8 +348,37 @@ fn run_conocimiento(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.s
             .Ok(id) => std.sys.Stdio.write_out("guardado ${id}\n")?,
             .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
         }
+    } else if sub == "corregir" {
+        let target = args.get_cloned(2) ?? ""
+        let campo = ""
+        let valor = ""
+        let i: u64 = 3
+        while i < args.len() {
+            let a = args.get_cloned(i) ?? ""
+            if a == "--campo" && i + 1 < args.len() {
+                campo = args.get_cloned(i + 1) ?? ""
+                i += 2
+            } else if a == "--valor" && i + 1 < args.len() {
+                valor = args.get_cloned(i + 1) ?? ""
+                i += 2
+            } else {
+                i += 1
+            }
+        }
+        let res = store.correct(now_iso(), target, campo, valor)
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("correccion ${id} anexada a ${target}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else if sub == "borrar" {
+        let target = args.get_cloned(2) ?? ""
+        let res = store.erase(now_iso(), target)
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("borrado ${id} anexado para ${target}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
     } else {
-        std.sys.Stdio.eprintln("uso: nerivia conocimiento listar|buscar|ensenar \"<pregunta>\" \"<respuesta>\"|ruta")
+        std.sys.Stdio.eprintln("uso: nerivia conocimiento listar|buscar|ensenar \"<pregunta>\" \"<respuesta>\"|corregir <id> --campo answer|question --valor <texto>|borrar <id>|ruta")
     }
 }
 

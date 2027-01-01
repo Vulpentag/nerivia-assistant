@@ -24,6 +24,11 @@ pub struct Entry {
     pub confirmations: u64 = 1
     pub propietario: str = "usuario_local"
     pub write_mode: str = "owner_only"
+    // Campos usados por lineas `correccion` y `borrado` (append-only).
+    pub target: str = ""
+    pub field: str = ""
+    pub value: str = ""
+    pub revised_by: str = ""
 }
 
 pub struct Store {
@@ -38,20 +43,24 @@ pub fn schema_json() -> str {
   "title": "Conocimiento ensenado de Nerivia (JSONL)",
   "description": "Un objeto JSON por linea. Hechos ensenados por el usuario local, con permisos 600.",
   "type": "object",
-  "required": ["id", "kind", "question", "question_norm", "answer", "source", "ts", "propietario", "write_mode"],
+  "required": ["id", "kind", "ts", "propietario", "write_mode"],
   "additionalProperties": false,
   "properties": {
     "id": {"type": "string", "pattern": "^k_[0-9]+$"},
-    "kind": {"enum": ["hecho"]},
-    "question": {"type": "string", "minLength": 1},
-    "question_norm": {"type": "string", "minLength": 1},
-    "answer": {"type": "string", "minLength": 1},
-    "source": {"const": "usuario"},
+    "kind": {"enum": ["hecho", "correccion", "borrado"]},
+    "question": {"type": "string"},
+    "question_norm": {"type": "string"},
+    "answer": {"type": "string"},
+    "source": {"enum": ["usuario", "usuario_local"]},
     "ts": {"type": "string", "format": "date-time"},
     "uses": {"type": "integer", "minimum": 0},
     "confirmations": {"type": "integer", "minimum": 0},
     "propietario": {"const": "usuario_local"},
-    "write_mode": {"const": "owner_only"}
+    "write_mode": {"const": "owner_only"},
+    "target": {"type": "string"},
+    "field": {"enum": ["", "question", "answer"]},
+    "value": {"type": "string"},
+    "revised_by": {"enum": ["", "usuario_local"]}
   }
 }"#
 }
@@ -130,20 +139,41 @@ pub fn validate(e: Entry) -> str {
     if e.propietario != "usuario_local" {
         return "propietario debe ser usuario_local"
     }
-    if e.kind != "hecho" {
-        return "kind desconocido: ${e.kind}"
-    }
-    if e.question.trim().len() == 0 || e.question_norm.trim().len() == 0 {
-        return "falta la pregunta"
-    }
-    if e.answer.trim().len() == 0 {
-        return "falta la respuesta"
-    }
-    if e.source != "usuario" {
-        return "source debe ser usuario"
-    }
     if e.ts.trim().len() == 0 || !e.ts.contains("T") {
         return "ts debe ser ISO-8601"
+    }
+    if e.kind == "hecho" {
+        if e.question.trim().len() == 0 || e.question_norm.trim().len() == 0 {
+            return "falta la pregunta"
+        }
+        if e.answer.trim().len() == 0 {
+            return "falta la respuesta"
+        }
+        if e.source != "usuario" {
+            return "source debe ser usuario"
+        }
+    } else if e.kind == "correccion" {
+        if e.target.trim().len() == 0 {
+            return "correccion sin target"
+        }
+        if e.field != "question" && e.field != "answer" {
+            return "campo de correccion desconocido: ${e.field}"
+        }
+        if e.value.trim().len() == 0 {
+            return "correccion sin valor"
+        }
+        if e.revised_by != "usuario_local" {
+            return "solo usuario_local puede corregir"
+        }
+    } else if e.kind == "borrado" {
+        if e.target.trim().len() == 0 {
+            return "borrado sin target"
+        }
+        if e.revised_by != "usuario_local" {
+            return "solo usuario_local puede borrar"
+        }
+    } else {
+        return "kind desconocido: ${e.kind}"
     }
     ""
 }
@@ -182,6 +212,123 @@ fn nueva_linea(s: Store, e: Entry) -> Result<(), str> needs { std.sys.Fs } {
     }
 }
 
+/// Aplica correcciones y borrados en orden sobre los hechos. Las lineas
+/// originales permanecen en el archivo; esta vista es la vigente.
+pub fn effective(entries: Vec<Entry>) -> Vec<Entry> {
+    let out = Vec.new<Entry>()
+    for e in entries.view_of() {
+        if e.kind == "hecho" {
+            out.push(e.clone())
+        } else if e.kind == "correccion" {
+            let i: u64 = 0
+            while i < out.len() {
+                let item = out.get_cloned(i) ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+                if item.id == e.target {
+                    if e.field == "answer" {
+                        item.answer = e.value.clone()
+                        item.confirmations += 1
+                        out[i] = item
+                    } else if e.field == "question" {
+                        item.question = e.value.clone()
+                        item.question_norm = nerivia.intents.normalize(e.value)
+                        item.confirmations += 1
+                        out[i] = item
+                    }
+                }
+                i += 1
+            }
+        } else if e.kind == "borrado" {
+            let kept = Vec.new<Entry>()
+            for x in out {
+                if x.id != e.target {
+                    kept.push(x.clone())
+                }
+            }
+            out = kept
+        }
+    }
+    out
+}
+
+pub fn Store.effective(s: Store) -> Vec<Entry> needs { std.sys.Fs } {
+    effective(s.load())
+}
+
+/// Corrige `answer` o `question` de un hecho vigente con una linea nueva.
+pub fn Store.correct(s: Store, ts: str, target: str, field: str, value: str) -> Result<str, str> needs { std.sys.Fs } {
+    let entries = s.load()
+    let active = effective(entries)
+    let found = false
+    for h in active.view_of() {
+        if h.id == target {
+            found = true
+        }
+    }
+    if !found {
+        return .Err("no existe el hecho vigente: ${target}")
+    }
+    let id = next_id(entries)
+    let e = Entry {
+        id: id.clone(),
+        kind: "correccion",
+        question: "",
+        question_norm: "",
+        answer: "",
+        source: "usuario_local",
+        ts: ts.clone(),
+        uses: 0,
+        confirmations: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+        target: target.clone(),
+        field: field.clone(),
+        value: value.trim().clone(),
+        revised_by: "usuario_local",
+    }
+    match nueva_linea(s, e) {
+        .Ok(_) => .Ok(id),
+        .Err(err) => .Err(err),
+    }
+}
+
+/// Borra logicamente un hecho vigente anexando un tombstone; el historial
+/// original no se reescribe.
+pub fn Store.erase(s: Store, ts: str, target: str) -> Result<str, str> needs { std.sys.Fs } {
+    let entries = s.load()
+    let active = effective(entries)
+    let found = false
+    for h in active.view_of() {
+        if h.id == target {
+            found = true
+        }
+    }
+    if !found {
+        return .Err("no existe el hecho vigente: ${target}")
+    }
+    let id = next_id(entries)
+    let e = Entry {
+        id: id.clone(),
+        kind: "borrado",
+        question: "",
+        question_norm: "",
+        answer: "",
+        source: "usuario_local",
+        ts: ts.clone(),
+        uses: 0,
+        confirmations: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+        target: target.clone(),
+        field: "",
+        value: "",
+        revised_by: "usuario_local",
+    }
+    match nueva_linea(s, e) {
+        .Ok(_) => .Ok(id),
+        .Err(err) => .Err(err),
+    }
+}
+
 /// Ensenia un hecho. Si la misma pregunta normalizada ya existe con la misma
 /// respuesta, devuelve su id sin duplicar; con otra respuesta devuelve error.
 pub fn Store.teach(s: Store, ts: str, question: str, answer: str) -> Result<str, str> needs { std.sys.Fs } {
@@ -194,7 +341,8 @@ pub fn Store.teach(s: Store, ts: str, question: str, answer: str) -> Result<str,
         return .Err("la respuesta esta vacia")
     }
     let entries = s.load()
-    for e in entries.view_of() {
+    let active = effective(entries.clone())
+    for e in active.view_of() {
         if e.kind == "hecho" && e.question_norm == qnorm {
             if nerivia.intents.normalize(e.answer) == nerivia.intents.normalize(ans) {
                 return .Ok(e.id.clone())
@@ -258,7 +406,7 @@ pub fn lookup(entries: Vec<Entry>, question: str) -> Option<Entry> {
 }
 
 pub fn Store.find(s: Store, question: str) -> Option<Entry> needs { std.sys.Fs } {
-    lookup(s.load(), question)
+    lookup(effective(s.load()), question)
 }
 
 test "valida campos basicos del conocimiento" {
@@ -322,6 +470,60 @@ test "guarda conocimiento con permisos 600 y no duplica" {
         assert s.teach("2027-01-01T10:02:00-03:00", "cual es la capital de francia", "Lyon").is_err()
         let found = s.find("¿Cual es la capital de Francia?") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
         assert found.answer == "Paris"
+        tmp.close()?
+    }
+}
+
+test "corrige y borra un hecho con lineas nuevas sin perder historial" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-conocimiento")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/knowledge.jsonl")
+        assert s.ensure().is_ok()
+        let id = match s.teach("2027-01-01T10:00:00-03:00", "¿Cual es la capital de Francia?", "Lyon") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert id == "k_001"
+        let corr = match s.correct("2027-01-01T10:05:00-03:00", "k_001", "answer", "Paris") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert corr == "k_002"
+        let found = s.find("cual es la capital de francia") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+        assert found.answer == "Paris"
+        assert found.confirmations == 2
+        assert s.load().len() == 2
+        // Una correccion de pregunta actualiza tambien la normalizacion.
+        let corr2 = match s.correct("2027-01-01T10:06:00-03:00", "k_001", "question", "¿Cual es la capital de Italia?") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert corr2 == "k_003"
+        assert s.find("cual es la capital de francia").is_none()
+        let found2 = s.find("cual es la capital de italia") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+        assert found2.answer == "Paris"
+        assert s.correct("2027-01-01T10:07:00-03:00", "k_001", "inventado", "x").is_err()
+        assert s.correct("2027-01-01T10:07:00-03:00", "k_999", "answer", "x").is_err()
+        let tomb = match s.erase("2027-01-01T10:10:00-03:00", "k_001") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert tomb == "k_004"
+        assert s.find("cual es la capital de italia").is_none()
+        assert s.effective().len() == 0
+        assert s.load().len() == 4
+        assert s.erase("2027-01-01T10:11:00-03:00", "k_001").is_err()
+        // Tras borrar, la misma pregunta se puede volver a ensenar con otro id.
+        let again = match s.teach("2027-01-01T10:12:00-03:00", "cual es la capital de italia", "Roma") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert again == "k_005"
+        let found3 = s.find("cual es la capital de italia") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+        assert found3.answer == "Roma"
         tmp.close()?
     }
 }

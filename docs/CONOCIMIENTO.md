@@ -3,9 +3,10 @@
 > **Estado:** prototipo funcional en Blood con pruebas. Guarda hechos
 > pregunta → respuesta enseñados por el usuario en `knowledge.jsonl` con
 > permisos `600`. El chat de terminal ya ejecuta el flujo «no sé → enséñame»;
-> la corrección, el borrado y la enseñanza de órdenes todavía no existen. Los
-> alias de apps viven en `profile.json` ([PERFIL.md](PERFIL.md)). La maqueta
-> HTML no está conectada.
+> los hechos se pueden corregir y borrar con líneas nuevas append-only desde
+> la CLI. La enseñanza de órdenes y el borrado total desde el chat todavía no
+> existen. Los alias de apps viven en `profile.json` ([PERFIL.md](PERFIL.md)).
+> La maqueta HTML no está conectada.
 
 `knowledge.jsonl` es la memoria de conocimiento general de Nerivia: hechos que
 el usuario le enseñó cuando ella dijo que no sabía. No es un LLM ni una base de
@@ -24,7 +25,12 @@ conocimiento universal; si no hay una entrada, se dice con honestidad.
 
 ## Formato
 
-Cada línea es un objeto JSON con estos campos:
+Tipos de línea: `hecho`, `correccion` y `borrado`. Las correcciones y borrados
+son líneas nuevas que apuntan al hecho original; el archivo nunca se reescribe
+para cambiar una respuesta. La vista vigente (`Store.effective`) aplica las
+correcciones en orden y oculta los hechos con tombstone.
+
+Cada `hecho` tiene estos campos:
 
 | Campo | Tipo | Descripción |
 |---|---|---|
@@ -40,8 +46,15 @@ Cada línea es un objeto JSON con estos campos:
 | `propietario` | const `"usuario_local"` | dueño del archivo |
 | `write_mode` | const `"owner_only"` | solo escritura del dueño |
 
-Validaciones en código: `write_mode`, `propietario`, `kind`, pregunta y
-respuesta no vacías, `source` y `ts` mínimo. No hay todavía validación externa
+Las líneas `correccion` usan `target` (id del hecho), `field`
+(`answer` o `question`), `value` (texto nuevo) y `revised_by: "usuario_local"`.
+Las líneas `borrado` usan `target` y `revised_by: "usuario_local"`.
+
+Validaciones en código: `write_mode`, `propietario`, `kind`, campos mínimos,
+pregunta/respuesta no vacías en hechos, `target`/`field`/`value` en
+correcciones y `revised_by: "usuario_local"` en correcciones y borrados.
+`Store.find`, `listar` y `buscar` usan solo la vista vigente. Un hecho borrado
+puede volver a enseñarse con un id nuevo. No hay todavía validación externa
 completa contra el JSON Schema.
 
 ## Flujo «no sé → enséñame»
@@ -73,8 +86,16 @@ pendiente se descarta y se responde con la red de seguridad.
 blood run -- conocimiento listar
 blood run -- conocimiento buscar "¿Quién descubrió América?"
 blood run -- conocimiento ensenar "¿Quién descubrió América?" "Cristóbal Colón"
+blood run -- conocimiento corregir k_001 --campo answer --valor "Cristóbal Colón"
+blood run -- conocimiento corregir k_001 --campo question --valor "¿Quién llegó a América en 1492?"
+blood run -- conocimiento borrar k_001
 blood run -- conocimiento ruta
 ```
+
+`corregir` acepta `--campo answer` o `--campo question`; `borrar` anexa un
+tombstone. Ambos rechazan ids inexistentes o ya borrados. El historial completo
+sigue en `knowledge.jsonl`; para una eliminación física hoy hay que borrar el
+archivo a mano.
 
 En el chat de terminal:
 
@@ -92,19 +113,22 @@ blood run -- chat "¿Quién descubrió América?"
 ## Pruebas
 
 `src/knowledge.blood` cubre validación de campos, búsqueda exacta normalizada,
-rechazo de preguntas lejanas, permisos `600`, esquema y no duplicación.
-`src/chat.blood` cubre el flujo completo, la pregunta factual que cae en charla,
-las preguntas sociales, la cancelación, la prioridad de crisis durante una
-enseñanza pendiente y la recuperación del hecho. `blood test` ejecuta todo
-junto (**103 pruebas**).
+rechazo de preguntas lejanas, permisos `600`, esquema, no duplicación,
+corrección de respuesta y pregunta, borrado lógico, rechazo de ids inválidos,
+historial intacto y nueva enseñanza tras borrar. `src/chat.blood` cubre el
+flujo completo, la pregunta factual que cae en charla, las preguntas sociales,
+la cancelación, la prioridad de crisis durante una enseñanza pendiente y la
+recuperación del hecho. `blood test` ejecuta todo junto (**104 pruebas**).
 
 ## Límites actuales
 
 - Solo se enseñan **hechos** pregunta → respuesta; los alias de apps se
   guardan aparte en `profile.json` y los ejemplos de órdenes aún no existen.
-- No hay corrección, borrado ni historial append-only de cambios para
-  conocimiento: si la misma pregunta ya existe con otra respuesta, se rechaza.
-  Para cambiarla hoy hay que editar el archivo a mano.
+- La corrección y el borrado existen en la CLI; el chat todavía no reconoce
+  «no es eso, es X» ni «olvídalo» para conocimiento. Tampoco hay borrado total
+  «olvida lo que sabes de mí» ni compactación del historial.
+- Si la misma pregunta vigente ya existe con otra respuesta, `ensenar` la
+  rechaza; hay que corregirla con `conocimiento corregir`.
 - `uses` no se incrementa y no hay olvido por antigüedad ni límite de tamaño.
 - La búsqueda aproximada usa el vector hash de features; no comprende
   paráfrasis lejanas.

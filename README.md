@@ -69,8 +69,9 @@ borrar.
   cada turno normal salvo crisis (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
 - 📚 **Conocimiento enseñado (`knowledge.jsonl`):** cuando Nerivia no sabe una
   pregunta factual dice «No lo sé. ¿Me lo enseñas?» y guarda la respuesta con
-  permisos `600`; la recupera después en el chat. Sin corrección ni olvido
-  todavía (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
+  permisos `600`; la recupera después en el chat. Se corrige y borra con
+  líneas nuevas desde `nerivia conocimiento`; faltan olvido por antigüedad y
+  borrado total (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
 - 👤 **Perfil y alias de apps (`profile.json`):** si pides abrir una app con un
   nombre desconocido, pregunta «¿Qué aplicación es?», guarda el alias con
   permisos `600` y lo resuelve en turnos posteriores. Aún no lanza apps reales

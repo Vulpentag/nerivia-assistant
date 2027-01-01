@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **103 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **104 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -57,8 +57,10 @@ visual del avance; no es una métrica exacta.
       `nerivia conocimiento listar|buscar|ensenar|ruta`. El chat pregunta
       «No lo se. ¿Me lo enseñas?», guarda la respuesta y la recupera en otro
       proceso; una crisis durante la espera tiene prioridad y no guarda nada.
-      Documentado en [CONOCIMIENTO.md](CONOCIMIENTO.md). Sin alias, corrección
-      ni olvido todavía.
+      Documentado en [CONOCIMIENTO.md](CONOCIMIENTO.md). Corrección de
+      respuesta/pregunta y borrado lógico con líneas nuevas vía
+      `nerivia conocimiento corregir|borrar`; sin olvido por antigüedad ni
+      borrado total todavía.
 - [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
       ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
       `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
@@ -159,7 +161,7 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** enseñanza de órdenes seguras, corrección/borrado de conocimiento,
+**Qué falta:** enseñanza de órdenes seguras, corrección/borrado desde el chat,
 olvido por antigüedad, borrado total, búsqueda semántica sobre disco y registro
 auditable. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
 
