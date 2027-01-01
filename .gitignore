@@ -16,3 +16,7 @@ tools/__pycache__/
 *.wav
 *.opus
 nerivia_mono.json
+
+# Instrucciones internas para agentes/IA (no publicar)
+AGENTS.md
+docs/PARA-IA.md
