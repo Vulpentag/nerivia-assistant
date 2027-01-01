@@ -48,7 +48,7 @@ borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA y memoria en RAM). | **Persistencia, conocimiento enseñado, acciones seguras y servicio.** |
+| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL y conocimiento enseñado). | **Perfil, acciones seguras, servicio y CI.** |
 
 **Hoy, con honestidad:**
 
@@ -59,16 +59,22 @@ borrar.
   check` y `blood test` en verde.
 - 🧠 **Prototipo de núcleo en Blood:** features con hash, Naive Bayes online,
   router de especialistas, charla reflexiva, red de seguridad de crisis y
-  memoria episódica en RAM. Es verde y honesto: faltan pesos aprendidos e
-  integración con voz (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
+  memoria episódica en RAM, con conexión al JSONL desde la CLI. Es verde y
+  honesto: faltan pesos aprendidos e integración con voz (ver
+  [docs/NUCLEO.md](docs/NUCLEO.md)).
 - 🗃️ **Memoria persistente JSONL:** `memoria.jsonl` + `memoria.schema.json`
   con permisos `600`, correcciones y borrado append-only, y comandos
   explícitos de usuario (`memoria listar|buscar|hecho|corregir|borrar`). El
   núcleo y el chat de CLI ya la conectan: recuerdan hechos/episodios y guardan
   cada turno normal salvo crisis (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
+- 📚 **Conocimiento enseñado (`knowledge.jsonl`):** cuando Nerivia no sabe una
+  pregunta factual dice «No lo sé. ¿Me lo enseñas?» y guarda la respuesta con
+  permisos `600`; la recupera después en el chat. Sin alias, corrección ni
+  olvido todavía (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
 - 💬 **Chat de terminal en Blood y maqueta gráfica:** `nerivia chat` mantiene
-  historial, comandos locales y memoria JSONL; `prototipo/chat/index.html`
-  valida la interfaz visual del chat sin red (ver [docs/CHAT-UI.md](docs/CHAT-UI.md)).
+  historial, comandos locales, memoria JSONL y flujo de enseñanza;
+  `prototipo/chat/index.html` valida la interfaz visual del chat sin red (ver
+  [docs/CHAT-UI.md](docs/CHAT-UI.md)).
 - 🎛️ **Experimento gestual:** documentado y aislado, apagado por defecto.
 
 La guía de avance para continuar el proyecto está en
@@ -259,6 +265,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/PROGRESO.md](docs/PROGRESO.md) | **Empieza aquí:** hecho, en curso, pendiente y cómo seguir. |
 | [docs/NUCLEO.md](docs/NUCLEO.md) | Prototipo de núcleo en Blood: qué hace, cómo se usa y qué le falta. |
 | [docs/MEMORIA.md](docs/MEMORIA.md) | Memoria JSONL append-only: formato, permisos 600, comandos y límites. |
+| [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md) | Conocimiento enseñado («no sé → enséñame»): formato, permisos 600, comandos y límites. |
 | [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
@@ -278,7 +285,9 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Prototipo de núcleo** — features, Naive Bayes, router, ELIZA y memoria en RAM (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
 - [x] **Memoria JSONL append-only** — `memoria.jsonl` + esquema, permisos `600`, correcciones y borrado con historial ([docs/MEMORIA.md](docs/MEMORIA.md)).
 - [x] **Chat y maqueta de interfaz** — sesión de chat en Blood y prototipo visual local ([docs/CHAT-UI.md](docs/CHAT-UI.md)).
-- [ ] **Conectar memoria al núcleo** — perfil, «no sé → enséñame» y hechos enseñados en el turno.
+- [x] **Memoria conectada al núcleo** — carga de recuerdos y guardado de episodios en `memoria.jsonl` salvo crisis.
+- [x] **«No sé → enséñame»** — `knowledge.jsonl` con permisos `600`, flujo en el chat y recuperación entre procesos (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
+- [ ] **Perfil y olvido** — `profile.json`, alias de apps, corrección/borrado de conocimiento y olvido por antigüedad.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

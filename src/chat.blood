@@ -24,16 +24,22 @@ pub struct Reply {
 
 pub struct Session {
     pub nucleo: nerivia.nucleo.Nucleo
+    pub knowledge: Option<nerivia.knowledge.Store>
     pub history: Vec<Message>
     pub next_ts: i64
+    pub pending_question: str
+    pub pending_kind: str
     pub closed: bool
 }
 
 pub fn Session.new() -> Session {
     Session {
         nucleo: nerivia.nucleo.Nucleo.new(),
+        knowledge: .None,
         history: Vec.new<Message>(),
         next_ts: 1_700_000_000,
+        pending_question: "",
+        pending_kind: "",
         closed: false,
     }
 }
@@ -41,6 +47,35 @@ pub fn Session.new() -> Session {
 /// Conecta la sesion al almacen JSONL: carga recuerdos y guarda cada turno.
 pub fn Session.connect(mut s: Session, store: nerivia.memoria_disco.Store) needs { std.sys.Fs } {
     s.nucleo.connect(store)
+}
+
+/// Conecta el conocimiento ensenado (`knowledge.jsonl`) para el flujo
+/// «no se -> ensename».
+pub fn Session.connect_knowledge(mut s: Session, store: nerivia.knowledge.Store) {
+    s.knowledge = .Some(store.clone())
+}
+
+fn is_cancel(text: str) -> bool {
+    let t = nerivia.intents.normalize(text)
+    t == "no lo se" || t == "no se" || t == "da igual" || t == "cancelar" || t == "olvidalo" || t == "nada" || t == "dejalo"
+}
+
+fn is_question(text: str) -> bool {
+    if text.contains("?") {
+        return true
+    }
+    let t = nerivia.intents.normalize(text)
+    t.starts_with("que ") || t.starts_with("cual ") || t.starts_with("quien ") || t.starts_with("donde ") || t.starts_with("cuando ") || t.starts_with("como ") || t.starts_with("cuanto ") || t.starts_with("cuantos ") || t.starts_with("cuantas ")
+}
+
+fn is_smalltalk(text: str) -> bool {
+    let t = nerivia.intents.normalize(text)
+    t == "hola" || t == "buenas" || t == "buenos dias" || t == "buenas tardes" || t == "buenas noches" || t == "como estas" || t == "que tal" || t == "quien eres" || t == "que eres" || t == "como te llamas" || t == "que puedes hacer" || t == "que sabes hacer" || t == "donde estas" || t == "estas ahi" || t == "me escuchas"
+}
+
+fn is_generic_chat(text: str) -> bool {
+    let r = nerivia.reflection.respond(text, 0)
+    r == "Cuéntame más." || r == "¿Qué más piensas sobre eso?" || r == "Entiendo. ¿Y entonces?"
 }
 
 fn now_iso() -> str needs { std.sys.Process } {
@@ -98,8 +133,80 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
             is_command: true,
         }
     }
+    // Si estabamos esperando una respuesta a «¿Me lo enseñas?», la tomamos
+    // como el hecho a guardar (salvo cancelacion explicita). No pasa por el
+    // nucleo para no confundir la respuesta con una orden.
+    if s.pending_kind == "hecho" {
+        let question = s.pending_question.clone()
+        let crisis_now = s.nucleo.crisis.check(clean).is_some()
+        s.pending_kind = ""
+        s.pending_question = ""
+        if crisis_now {
+            // La red de crisis tiene prioridad incluso mientras se espera una
+            // ensenanza: se descarta la pregunta pendiente y sigue el turno.
+        } else if is_cancel(clean) {
+            return Reply {
+                text: "Vale, no lo guardare.",
+                expert: "sistema",
+                intent: "",
+                is_command: true,
+            }
+        } else if s.knowledge is .Some(kstore) {
+            let stamp = now_iso()
+            let res = kstore.teach(stamp, question, clean)
+            match res {
+                .Ok(_id) => {
+                    let qn = nerivia.intents.normalize(question)
+                    let response = "Vale, lo recordare: ${qn} = ${clean}"
+                    record(mut s, "tu", clean, "")
+                    record(mut s, "nerivia", response.clone(), "conocimiento")
+                    return Reply {
+                        text: response,
+                        expert: "conocimiento",
+                        intent: "ensenar",
+                        is_command: false,
+                    }
+                }
+                .Err(e) => {
+                    return Reply {
+                        text: "No pude guardarlo: ${e}",
+                        expert: "sistema",
+                        intent: "",
+                        is_command: true,
+                    }
+                }
+            }
+        } else {
+            return Reply {
+                text: "No tengo almacen de conocimiento conectado.",
+                expert: "sistema",
+                intent: "",
+                is_command: true,
+            }
+        }
+    }
     let turno = s.nucleo.respond(clean, s.next_ts)
     s.next_ts += 60
+    // La red de crisis tiene prioridad absoluta: no se consulta conocimiento
+    // ensenado ni se ofrece una clase cuando el turno es de crisis.
+    if turno.expert != "crisis" && s.knowledge is .Some(kstore) {
+        let sin_conocimiento = turno.expert == "desconocido"
+            || turno.response == "No tengo registro de eso."
+            || (turno.expert == "charla" && is_generic_chat(clean))
+        if sin_conocimiento {
+            if nerivia.knowledge.Store.find(kstore, clean) is .Some(entry) {
+                turno.response = "Segun me ensenaste: ${entry.answer}"
+                turno.expert = "conocimiento"
+                turno.intent = "recordar"
+                turno.needs_confirmation = false
+            } else if is_question(clean) && !is_smalltalk(clean) && (turno.expert == "desconocido" || turno.expert == "charla" || turno.response == "No tengo registro de eso.") {
+                turno.response = "No lo se. ¿Me lo enseñas?"
+                turno.expert = "desconocido"
+                s.pending_question = clean.clone()
+                s.pending_kind = "hecho"
+            }
+        }
+    }
     let response = turno.response.clone()
     let expert = turno.expert.clone()
     let intent = turno.intent.clone()
@@ -199,6 +306,146 @@ test "la sesion conectada guarda y recupera entre reinicios" {
         let r2 = s2.send("recuerdas lo de firefox")
         assert r2.expert == "memoria"
         assert r2.text.contains("Firefox")
+        tmp.close()?
+    }
+}
+
+test "flujo no se: pregunta, ensena y recuerda en el mismo chat" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let r1 = s.send("¿Cual es la capital de Francia?")
+        assert r1.expert == "desconocido"
+        assert r1.text == "No lo se. ¿Me lo enseñas?"
+        assert s.pending_kind == "hecho"
+        let r2 = s.send("Paris")
+        assert r2.expert == "conocimiento"
+        assert r2.text.contains("Vale, lo recordare")
+        assert s.pending_kind == ""
+        let r3 = s.send("¿Cual es la capital de Francia?")
+        assert r3.expert == "conocimiento"
+        assert r3.text == "Segun me ensenaste: Paris"
+        assert know.load().len() == 1
+        tmp.close()?
+    }
+}
+
+test "cancelar la ensenanza no guarda nada" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let _ = s.send("¿Cual es la capital de Francia?")
+        let r = s.send("no lo se")
+        assert r.text == "Vale, no lo guardare."
+        assert s.pending_kind == ""
+        assert know.load().len() == 0
+        tmp.close()?
+    }
+}
+
+test "la red de crisis no ofrece ensenanza aunque haya pregunta" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let r = s.send("¿Por que quiero morir?")
+        assert r.expert == "crisis"
+        assert r.text.contains("*4141")
+        assert s.pending_kind == ""
+        tmp.close()?
+    }
+}
+
+test "una pregunta factual que cae en charla tambien ofrece ensenanza" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let r1 = s.send("¿Quién descubrió América?")
+        assert r1.expert == "desconocido"
+        assert r1.text == "No lo se. ¿Me lo enseñas?"
+        let r2 = s.send("Cristóbal Colón")
+        assert r2.expert == "conocimiento"
+        let r3 = s.send("¿Quién descubrió América?")
+        assert r3.text == "Segun me ensenaste: Cristóbal Colón"
+        tmp.close()?
+    }
+}
+
+test "una pregunta social no se trata como dato desconocido" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let r = s.send("¿Cómo estás?")
+        assert s.pending_kind == ""
+        assert r.text != "No lo se. ¿Me lo enseñas?"
+        tmp.close()?
+    }
+}
+
+test "crisis durante una ensenanza pendiente no guarda el hecho" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let know = nerivia.knowledge.Store.at("${tmp.path()}/knowledge.jsonl")
+        assert know.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_knowledge(know)
+        let _ = s.send("¿Cuál es la capital de Francia?")
+        assert s.pending_kind == "hecho"
+        let r = s.send("Me quiero morir")
+        assert r.expert == "crisis"
+        assert r.text.contains("*4141")
+        assert s.pending_kind == ""
+        assert know.load().len() == 0
         tmp.close()?
     }
 }

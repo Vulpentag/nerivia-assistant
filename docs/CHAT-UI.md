@@ -46,7 +46,10 @@ printf 'Abre Firefox, por favor\nMe siento cansado\n/salir\n' | blood run -- cha
 ```
 
 Ese chat de terminal guarda los turnos en `~/.local/share/nerivia/memoria.jsonl`
-(salvo los de crisis) y los recupera en la siguiente ejecución.
+(salvo los de crisis) y los recupera en la siguiente ejecución. También usa
+`knowledge.jsonl` para el flujo «no sé → enséñame» (ver
+[CONOCIMIENTO.md](CONOCIMIENTO.md)). La maqueta HTML no lee ninguno de esos
+archivos.
 
 ## Límites conocidos
 

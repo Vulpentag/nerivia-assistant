@@ -1,0 +1,327 @@
+// Conocimiento ensenado por el usuario (JSONL local).
+//
+// `knowledge.jsonl` guarda hechos pregunta -> respuesta que el usuario enseno
+// cuando Nerivia dijo «no lo se». Es un prototipo: una linea por entrada,
+// permisos 600, sin red y sin inventar. La busqueda exacta (pregunta
+// normalizada) y la similitud por coseno del vector hash se consultan antes
+// de volver a decir «no lo se».
+namespace nerivia.knowledge
+
+pub const SCHEMA_FILE: str = "knowledge.schema.json"
+pub const DATA_FILE: str = "knowledge.jsonl"
+pub const SIMILARITY_MIN: f64 = 0.82;
+
+@derive(std.Json)
+pub struct Entry {
+    pub id: str
+    pub kind: str
+    pub question: str
+    pub question_norm: str
+    pub answer: str
+    pub source: str
+    pub ts: str
+    pub uses: u64 = 0
+    pub confirmations: u64 = 1
+    pub propietario: str = "usuario_local"
+    pub write_mode: str = "owner_only"
+}
+
+pub struct Store {
+    pub path: str
+    pub schema_path: str
+}
+
+pub fn schema_json() -> str {
+    r#"{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vulpentag/nerivia-assistant/knowledge.schema.json",
+  "title": "Conocimiento ensenado de Nerivia (JSONL)",
+  "description": "Un objeto JSON por linea. Hechos ensenados por el usuario local, con permisos 600.",
+  "type": "object",
+  "required": ["id", "kind", "question", "question_norm", "answer", "source", "ts", "propietario", "write_mode"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {"type": "string", "pattern": "^k_[0-9]+$"},
+    "kind": {"enum": ["hecho"]},
+    "question": {"type": "string", "minLength": 1},
+    "question_norm": {"type": "string", "minLength": 1},
+    "answer": {"type": "string", "minLength": 1},
+    "source": {"const": "usuario"},
+    "ts": {"type": "string", "format": "date-time"},
+    "uses": {"type": "integer", "minimum": 0},
+    "confirmations": {"type": "integer", "minimum": 0},
+    "propietario": {"const": "usuario_local"},
+    "write_mode": {"const": "owner_only"}
+  }
+}"#
+}
+
+pub fn Store.default_store() -> Store needs { std.sys.Env } {
+    let home = std.sys.Env.var("HOME") ?? "."
+    let base = std.sys.Env.var("XDG_DATA_HOME") ?? "${home}/.local/share"
+    let dir = "${base}/nerivia"
+    let path = std.sys.Env.var("NERIVIA_CONOCIMIENTO") ?? "${dir}/${DATA_FILE}"
+    Store.at(path)
+}
+
+pub fn Store.at(path: str) -> Store {
+    let parent = std.path.parent(path) ?? "."
+    Store { path: path.clone(), schema_path: "${parent}/${SCHEMA_FILE}" }
+}
+
+fn write_private(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let f = std.sys.AtomicFile.create(path, 0o600)?
+    match try { f.write_all(std.bytes.of_str(text))? } {
+        .Ok(_) => f.commit()?,
+        .Err(e) => {
+            f.abort()
+            fail e
+        },
+    }
+}
+
+pub fn Store.ensure(s: Store) -> Result<(), str> needs { std.sys.Fs } {
+    let parent = std.path.parent(s.path) ?? "."
+    match try { std.sys.Fs.make_dir_all(parent)? } {
+        .Ok(_) => ()
+        .Err(e) => return .Err("no se pudo crear el directorio de conocimiento: ${e}"),
+    }
+    match try { write_private(s.schema_path, schema_json())? } {
+        .Ok(_) => ()
+        .Err(e) => return .Err("no se pudo escribir ${SCHEMA_FILE}: ${e}"),
+    }
+    let existing = std.sys.Fs.exists(s.path) ?? false
+    let content = if existing { std.sys.Fs.read_text(s.path) ?? "" } else { "" }
+    match try { write_private(s.path, content)? } {
+        .Ok(_) => .Ok(()),
+        .Err(e) => .Err("no se pudo preparar ${s.path}: ${e}"),
+    }
+}
+
+fn parse_line(line: str) -> Option<Entry> {
+    let clean = line.trim()
+    if clean.len() == 0 {
+        return .None
+    }
+    match try { std.json.decode<Entry>(clean)? } {
+        .Ok(e) => .Some(e),
+        .Err(_) => .None,
+    }
+}
+
+pub fn Store.load(s: Store) -> Vec<Entry> needs { std.sys.Fs } {
+    let out = Vec.new<Entry>()
+    if !(std.sys.Fs.exists(s.path) ?? false) {
+        return out
+    }
+    let text = std.sys.Fs.read_text(s.path) ?? ""
+    for line in text.lines() {
+        if parse_line(line) is .Some(e) {
+            out.push(e)
+        }
+    }
+    out
+}
+
+pub fn validate(e: Entry) -> str {
+    if e.write_mode != "owner_only" {
+        return "write_mode debe ser owner_only"
+    }
+    if e.propietario != "usuario_local" {
+        return "propietario debe ser usuario_local"
+    }
+    if e.kind != "hecho" {
+        return "kind desconocido: ${e.kind}"
+    }
+    if e.question.trim().len() == 0 || e.question_norm.trim().len() == 0 {
+        return "falta la pregunta"
+    }
+    if e.answer.trim().len() == 0 {
+        return "falta la respuesta"
+    }
+    if e.source != "usuario" {
+        return "source debe ser usuario"
+    }
+    if e.ts.trim().len() == 0 || !e.ts.contains("T") {
+        return "ts debe ser ISO-8601"
+    }
+    ""
+}
+
+fn pad3(n: u64) -> str {
+    if n < 10 { "00${n}" }
+    else if n < 100 { "0${n}" }
+    else { "${n}" }
+}
+
+fn next_id(entries: Vec<Entry>) -> str {
+    let max: u64 = 0
+    for e in entries.view_of() {
+        let parts = e.id.split("_")
+        if parts.len() == 2 {
+            let num = std.text.parse_u64(parts.get_cloned(1) ?? "") ?? 0
+            if num > max {
+                max = num
+            }
+        }
+    }
+    "k_${pad3(max + 1)}"
+}
+
+fn nueva_linea(s: Store, e: Entry) -> Result<(), str> needs { std.sys.Fs } {
+    let err = validate(e.clone())
+    if err.len() > 0 {
+        return .Err(err)
+    }
+    let prev = if std.sys.Fs.exists(s.path) ?? false { std.sys.Fs.read_text(s.path) ?? "" } else { "" }
+    let sep = if prev.len() > 0 && !prev.ends_with("\n") { "\n" } else { "" }
+    let line = std.json.encode(e)
+    match try { write_private(s.path, "${prev}${sep}${line}\n")? } {
+        .Ok(_) => .Ok(()),
+        .Err(e2) => .Err("no se pudo escribir el conocimiento: ${e2}"),
+    }
+}
+
+/// Ensenia un hecho. Si la misma pregunta normalizada ya existe con la misma
+/// respuesta, devuelve su id sin duplicar; con otra respuesta devuelve error.
+pub fn Store.teach(s: Store, ts: str, question: str, answer: str) -> Result<str, str> needs { std.sys.Fs } {
+    let qnorm = nerivia.intents.normalize(question)
+    let ans = answer.trim()
+    if qnorm.len() == 0 {
+        return .Err("la pregunta esta vacia")
+    }
+    if ans.len() == 0 {
+        return .Err("la respuesta esta vacia")
+    }
+    let entries = s.load()
+    for e in entries.view_of() {
+        if e.kind == "hecho" && e.question_norm == qnorm {
+            if nerivia.intents.normalize(e.answer) == nerivia.intents.normalize(ans) {
+                return .Ok(e.id.clone())
+            }
+            return .Err("ya hay una respuesta ensenada para esa pregunta")
+        }
+    }
+    let id = next_id(entries)
+    let e = Entry {
+        id: id.clone(),
+        kind: "hecho",
+        question: question.trim().clone(),
+        question_norm: qnorm,
+        answer: ans.clone(),
+        source: "usuario",
+        ts: ts.clone(),
+        uses: 0,
+        confirmations: 1,
+        propietario: "usuario_local",
+        write_mode: "owner_only",
+    }
+    match nueva_linea(s, e) {
+        .Ok(_) => .Ok(id),
+        .Err(err) => .Err(err),
+    }
+}
+
+/// Busca primero por pregunta normalizada exacta y, si no, por coseno del
+/// vector hash con umbral alto. No generaliza a preguntas lejanas.
+pub fn lookup(entries: Vec<Entry>, question: str) -> Option<Entry> {
+    let qnorm = nerivia.intents.normalize(question)
+    if qnorm.len() == 0 {
+        return .None
+    }
+    let exact: Option<Entry> = .None
+    for e in entries.view_of() {
+        if e.kind == "hecho" && e.question_norm == qnorm {
+            exact = .Some(e.clone())
+        }
+    }
+    if exact is .Some(found) {
+        return .Some(found)
+    }
+    let best = 0.0
+    let best_entry: Option<Entry> = .None
+    let qvec = nerivia.features.vector(qnorm)
+    for e in entries.view_of() {
+        if e.kind == "hecho" {
+            let score = nerivia.features.cosine(qvec, nerivia.features.vector(e.question_norm))
+            if score > best {
+                best = score
+                best_entry = .Some(e.clone())
+            }
+        }
+    }
+    if best >= SIMILARITY_MIN {
+        best_entry
+    } else {
+        .None
+    }
+}
+
+pub fn Store.find(s: Store, question: str) -> Option<Entry> needs { std.sys.Fs } {
+    lookup(s.load(), question)
+}
+
+test "valida campos basicos del conocimiento" {
+    let e = Entry {
+        id: "k_001",
+        kind: "hecho",
+        question: "¿Cual es la capital de Francia?",
+        question_norm: "cual es la capital de francia",
+        answer: "Paris",
+        source: "usuario",
+        ts: "2027-01-01T10:00:00-03:00",
+    }
+    assert validate(e) == ""
+    let malo = e.clone()
+    malo.write_mode = "group_writable"
+    assert validate(malo) != ""
+    let vacio = e.clone()
+    vacio.answer = ""
+    assert validate(vacio) != ""
+}
+
+test "busca por pregunta exacta normalizada y no por un tema lejano" {
+    let entries = Vec.new<Entry>()
+    entries.push(Entry {
+        id: "k_001",
+        kind: "hecho",
+        question: "¿Cual es la capital de Francia?",
+        question_norm: "cual es la capital de francia",
+        answer: "Paris",
+        source: "usuario",
+        ts: "2027-01-01T10:00:00-03:00",
+    })
+    let a = lookup(entries.clone(), "cual es la capital de francia") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+    assert a.answer == "Paris"
+    assert lookup(entries.clone(), "como funciona un motor de cohete").is_none()
+    assert lookup(entries, "").is_none()
+}
+
+test "guarda conocimiento con permisos 600 y no duplica" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-conocimiento")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/knowledge.jsonl")
+        assert s.ensure().is_ok()
+        assert std.sys.Fs.exists(s.schema_path) ?? false
+        assert nerivia.memoria_disco.is_private(s.path)
+        assert nerivia.memoria_disco.is_private(s.schema_path)
+        let id = match s.teach("2027-01-01T10:00:00-03:00", "¿Cual es la capital de Francia?", "Paris") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert id == "k_001"
+        let same = match s.teach("2027-01-01T10:01:00-03:00", "cual es la capital de francia", "Paris") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert same == "k_001"
+        assert s.load().len() == 1
+        assert s.teach("2027-01-01T10:02:00-03:00", "cual es la capital de francia", "Lyon").is_err()
+        let found = s.find("¿Cual es la capital de Francia?") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+        assert found.answer == "Paris"
+        tmp.close()?
+    }
+}

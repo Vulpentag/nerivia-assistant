@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|ruta\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -307,6 +307,52 @@ fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pr
 }
 
 
+
+fn print_knowledge_entry(e: nerivia.knowledge.Entry) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${e.id}  ${e.kind}  ${e.ts}  ${e.question} => ${e.answer}\n")?
+}
+
+fn run_conocimiento(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let sub = args.get_cloned(1) ?? ""
+    let store = nerivia.knowledge.Store.default_store()
+    if sub == "ruta" {
+        std.sys.Stdio.write_out("${store.path}\n${store.schema_path}\n")?
+        return
+    }
+    let ensured = store.ensure()
+    if ensured.is_err() {
+        let msg = match ensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("error: ${msg}")
+        return
+    }
+    if sub == "listar" {
+        let items = store.load()
+        for e in items.view_of() {
+            print_knowledge_entry(e.clone())?
+        }
+        std.sys.Stdio.write_out("${items.len()} conocimiento(s)\n")?
+    } else if sub == "buscar" {
+        let query = join_from(args, 2)
+        match nerivia.knowledge.lookup(store.load(), query) {
+            .Some(e) => print_knowledge_entry(e)?,
+            .None => std.sys.Stdio.write_out("sin coincidencia\n")?,
+        }
+    } else if sub == "ensenar" {
+        let question = args.get_cloned(2) ?? ""
+        let answer = join_from(args, 3)
+        let res = store.teach(now_iso(), question, answer)
+        match res {
+            .Ok(id) => std.sys.Stdio.write_out("guardado ${id}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else {
+        std.sys.Stdio.eprintln("uso: nerivia conocimiento listar|buscar|ensenar \"<pregunta>\" \"<respuesta>\"|ruta")
+    }
+}
+
 fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     let s = nerivia.chat.Session.new()
     let store = open_memory_store()
@@ -319,6 +365,16 @@ fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         std.sys.Stdio.eprintln("aviso: memoria no disponible: ${msg}")
     }
     s.connect(store)
+    let kstore = nerivia.knowledge.Store.default_store()
+    let kensured = kstore.ensure()
+    if kensured.is_err() {
+        let msg = match kensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("aviso: conocimiento no disponible: ${msg}")
+    }
+    s.connect_knowledge(kstore)
     std.sys.Stdio.write_out("${nerivia.chat.WELCOME}\n")?
     let phrase = join_from(args, 1)
     if phrase.len() > 0 {
@@ -401,6 +457,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         run_chat(args)?
     } else if cmd == "memoria" {
         run_memoria(args)?
+    } else if cmd == "conocimiento" {
+        run_conocimiento(args)?
     } else if cmd == "config" {
         let sub = args.get_cloned(1) ?? ""
         if sub == "get" {

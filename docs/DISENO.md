@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 89/89; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 98/98; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -164,6 +164,7 @@ recordar y adaptar, no para alucinar.
 | Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
 | Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/crisis.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; crisis portada; memoria RAM + JSONL en CLI |
 | Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; faltan perfil y olvido |
+| Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 3 pruebas; solo hechos, sin corrección/borrado |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
@@ -207,8 +208,10 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 - Modo música y modo gestual (§6.5): solo diseño y experimento en rama aparte;
   no existe integración con el daemon.
 - Núcleo probabilístico completo: hay prototipo en Blood de `features`,
-  `classifier`, `router`, `memory` (RAM) y `reflection` ([NUCLEO.md](NUCLEO.md));
-  faltan `knowledge`, `learner`, `style`, `dialogue`, persistencia y calibración.
+  `classifier`, `router`, `memory` (RAM + JSONL en CLI), `reflection`, `crisis`
+  y `knowledge` para hechos enseñados ([NUCLEO.md](NUCLEO.md),
+  [CONOCIMIENTO.md](CONOCIMIENTO.md)); faltan `learner`, `style`, `dialogue`,
+  perfil, olvido y calibración.
 - Lanzador de apps, puente con `opencode run` y carga de configuración TOML.
 - Daemon/servicio systemd y bucle de voz continuo.
 - Pruebas con voz real, con ruido y con el micrófono interno.
@@ -738,9 +741,11 @@ relevancia(frase, episodio) = coseno(vec(frase), vec(episodio))
 - Ejemplos: «¿qué abrimos ayer?» → filtrar episodios de acción, rango de ayer,
   devolver la acción más reciente; «recuerdas lo de Blood» → búsqueda por
   coseno y resumen del episodio. Si no hay nada, **decir que no hay registro**.
-- **Estado del prototipo:** `src/memoria_disco.blood` persiste y consulta el
-  JSONL; `src/memoria.blood` mantiene la recuperación por coseno en RAM. La
-  unión automática entre ambos y el perfil (`profile.json`) siguen pendientes.
+- **Estado del prototipo:** `src/memoria.blood` mantiene la recuperación por
+  coseno en RAM y `src/memoria_disco.blood` persiste y consulta el JSONL; la
+  CLI conecta ambos al núcleo y al chat. El perfil (`profile.json`) y el olvido
+  por antigüedad siguen pendientes. El conocimiento enseñado de hechos vive en
+  `src/knowledge.blood` ([CONOCIMIENTO.md](CONOCIMIENTO.md)).
 - **Olvido:** límite de episodios (p. ej. 5 000), poda de baja importancia y
   más de 180 días, y comando explícito «olvida lo que sabes de mí» (con
   confirmación `sí/no`) que borra perfil, episodios, conteos y pesos. En el
@@ -1024,7 +1029,7 @@ pre-alpha y se ajustan al compilador 0.0.27.
 | `src/classifier.blood` | Propuesto | Naive Bayes online, softmax, combinar plantilla | `train_seed`, `predict`, `update`, `combine` |
 | `src/router.blood` | Propuesto | Mezcla de especialistas | `route(features) -> Probabilidades`, `learn(features, experto, r)` |
 | `src/memory.blood` | Propuesto | Episodios, perfil, alias, sesiones, persistencia y olvido | `remember`, `retrieve`, `learn_alias`, `forget`, `save/load` |
-| `src/knowledge.blood` | Propuesto | Conocimiento enseñado (hechos, ejemplos de orden), búsqueda, corrección y olvido; soporte al flujo «no sé → enseñar» | `lookup(question)`, `teach(kind, question, answer)`, `correct`, `forget` |
+| `src/knowledge.blood` | Prototipo | Conocimiento enseñado de hechos (`knowledge.jsonl`), búsqueda exacta y por coseno; flujo «no sé → enseñar» en el chat. Faltan alias, órdenes, corrección y olvido | `Store.ensure`, `Store.teach`, `lookup`, `Store.find` |
 | `src/reflection.blood` | Propuesto | Reglas ELIZA, pronombres, fallback, preguntas honestas | `respond(text) -> Option<str>` |
 | `src/style.blood` | Propuesto | N-gramas del usuario y puntuación de estilo | `observe`, `score(text)`, `prefer_length` |
 | `src/learner.blood` | Propuesto | Pesos por situación, recompensa, muestreo | `choose(candidates, situation)`, `reward(id, r)` |
