@@ -1,10 +1,10 @@
-// Generador de respuestas de Nara.
+// Generador de respuestas de Nerivia.
 //
 // Adaptado de la idea de Tracery (galaxykate/tracery, Apache-2.0): una
 // gramatica de simbolos `#nombre#` que se expanden a alternativas. Aqui se
 // anaden pesos por alternativa y un selector por situacion (`abrir_ok` cae a
 // `abrir` y luego a `generico`) para que la frase dependa del contexto.
-namespace nara.nlg
+namespace nerivia.nlg
 
 pub struct Alt {
     pub text: str

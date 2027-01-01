@@ -1,25 +1,31 @@
-# Filosofía de Nara
+# Nerivia
 
-> Nara no lo sabe todo: aprende de ti, te pregunta cuando no sabe y nunca finge ser una persona.
+> Un camino que se hace contigo.
 
-## 1. El mono con editor
-El mono que teclea al azar acabaría escribiendo cualquier libro, pero no sabría reconocerlo.
-Nara propone y el usuario selecciona. Variación + selección + memoria = aprendizaje.
+## El nombre
+Nerivia es un nombre creado para este proyecto (antes Nara). El significado es propio, no una
+etimología antigua: "Ner" guarda la huella de Nara y "via" es "camino" en latín.
 
-## 2. ELIZA (Weizenbaum, 1966)
-Reflejar las palabras del otro invita a seguir hablando. Las personas tienden a ver
-comprensión donde hay reglas; Weizenbaum advirtió de ese riesgo. Nara refleja, no diagnostica.
+Para llamarla: **«oye Neri»**, «hola Neri» o «hey Neri» (por probar con voz real).
 
-## 3. Turing (1950)
-El juego de imitación pregunta si una máquina puede pasar por persona al conversar.
-Nara toma el ideal de conversar con naturalidad, pero no intenta engañar.
+## Qué es
+Una asistente que vive en tu equipo. No llega sabiéndolo todo: aprende de lo que le enseñas,
+de lo que valoras y de tus hábitos.
 
-## 4. Habitación china (Searle, 1980)
-Seguir reglas puede producir buenas respuestas sin comprender. Es el límite que Nara admite.
+## Qué no es
+No es una persona, ni un modelo de lenguaje, ni una terapeuta. No promete entenderlo todo.
 
-## 5. Principios
-1. Vive en tu equipo: los datos no salen de él.
-2. Aprende de ti, y puedes ver y borrar lo aprendido.
-3. Si no sabe, lo dice y pregunta.
-4. Sugiere hábitos, nunca los ejecuta sola.
-5. Es pequeña y abierta: un grano de arena para Blood y el software libre.
+## Principios
+1. **Es tuya.** Lo que aprende queda en tu equipo; puedes verlo, corregirlo y borrarlo.
+2. **Es honesta.** Si no sabe, lo dice y pregunta. Si le preguntas, dice que es un programa.
+3. **Propone, tú decides.** Sugiere hábitos; las acciones delicadas piden confirmación.
+4. **Cuida.** Ante señales de riesgo deja los juegos de frases y dirige hacia ayuda humana.
+5. **Crece en pequeño.** Funciona en un equipo modesto y es abierta.
+
+## Las ideas que la inspiran
+- **El mono con editor:** proponer, seleccionar y recordar. Es una metáfora; el mecanismo
+  previsto es el muestreo de Thompson.
+- **ELIZA:** devolver las palabras para invitar a seguir hablando.
+- **Turing:** conversar con naturalidad, sin intentar engañar.
+- **La habitación china:** responder bien no es lo mismo que comprender.
+- **Blood:** un lenguaje joven para un proyecto que también está aprendiendo.

@@ -1,11 +1,11 @@
-namespace nara
+namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nara parse \"<frase>\"\n  nara say <situacion> [app]\n  nara wake \"<texto>\"\n  nara run [--verify-model tiny|base|small] [--no-play]\n  nara mic\n  nara diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n"
 }
 
-fn demo_grammar() -> nara.nlg.Grammar {
-    let g = nara.nlg.Grammar.new()
+fn demo_grammar() -> nerivia.nlg.Grammar {
+    let g = nerivia.nlg.Grammar.new()
     g.add("abrir", "#open# #app#.", 1)
     g.add("open", "Vale, abriendo", 3)
     g.add("open", "Hecho, abro", 2)
@@ -83,9 +83,9 @@ fn decode_event(line: str) -> Option<HelperEvent> needs { std.sys.Stdio } {
 fn run_voice() needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     let args = std.os.args()
     let home = std.sys.Env.var("HOME") ?? "."
-    let data = std.sys.Env.var("NARA_DATA") ?? "${home}/.local/share/nara"
+    let data = std.sys.Env.var("NERIVIA_DATA") ?? "${home}/.local/share/nerivia"
     let python = "${data}/venv/bin/python"
-    let script = std.sys.Env.var("NARA_VOICE_HELPER") ?? "tools/nara_voice.py"
+    let script = std.sys.Env.var("NERIVIA_VOICE_HELPER") ?? "tools/nerivia_voice.py"
 
     let hcmd = std.sys.command(python)
     std.sys.arg(mut hcmd, script)
@@ -103,7 +103,7 @@ fn run_voice() needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std
         own_group: false,
         reset_sigpipe: false,
     }
-    std.sys.Stdio.write_out("Nara escuchando (Ctrl+C para salir)\n") ?? ()
+    std.sys.Stdio.write_out("Nerivia escuchando (Ctrl+C para salir)\n") ?? ()
     let child = std.sys.spawn_io(hcmd, opts)?
 
     let pending = Vec.new<u8>()
@@ -136,8 +136,8 @@ fn run_voice() needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std
                             std.sys.Stdio.write_out("[helper] listo (${ev.message})\n") ?? ()
                         } else if ev.event == "heard" {
                             std.sys.Stdio.write_out("[oido] ${ev.text} · vosk: ${ev.vosk} · confianza ${ev.confidence}\n") ?? ()
-                            if nara.voz.response_for(ev.text, seed) is .Some(reply) {
-                                std.sys.Stdio.write_out("Nara: ${reply}\n") ?? ()
+                            if nerivia.voz.response_for(ev.text, seed) is .Some(reply) {
+                                std.sys.Stdio.write_out("Nerivia: ${reply}\n") ?? ()
                                 let reply_cmd = HelperCommand { cmd: "say", text: reply }
                                 let encoded = std.json.encode(reply_cmd)
                                 let out_line = std.bytes.of_str("${encoded}\n")
@@ -164,15 +164,15 @@ fn run_voice() needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std
     }
     child.close_stdin()
     let _out = child.close()?
-    std.sys.Stdio.write_out("Nara se detuvo.\n") ?? ()
+    std.sys.Stdio.write_out("Nerivia se detuvo.\n") ?? ()
 }
 
 fn run_helper_tool(sub: str) needs { std.sys.Env, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     let args = std.os.args()
     let home = std.sys.Env.var("HOME") ?? "."
-    let data = std.sys.Env.var("NARA_DATA") ?? "${home}/.local/share/nara"
+    let data = std.sys.Env.var("NERIVIA_DATA") ?? "${home}/.local/share/nerivia"
     let python = "${data}/venv/bin/python"
-    let script = std.sys.Env.var("NARA_VOICE_HELPER") ?? "tools/nara_voice.py"
+    let script = std.sys.Env.var("NERIVIA_VOICE_HELPER") ?? "tools/nerivia_voice.py"
     let cmd = std.sys.command(python)
     std.sys.arg(mut cmd, script)
     std.sys.arg(mut cmd, sub)
@@ -194,7 +194,7 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.
     let cmd = args.get_cloned(0) ?? ""
     if cmd == "parse" {
         let text = join_from(args, 1)
-        let e = nara.intents.demo_engine()
+        let e = nerivia.intents.demo_engine()
         match e.match_text(text) {
             .Some(m) => {
                 std.sys.Stdio.write_out("intent: ${m.intent}\n")?
@@ -214,12 +214,12 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process } fails { std.
         std.sys.Stdio.write_out("${g.render_for(situation, vars, 7)}\n")?
     } else if cmd == "wake" {
         let text = join_from(args, 1)
-        if nara.wake.detect(text) is .Some(w) {
+        if nerivia.wake.detect(text) is .Some(w) {
             std.sys.Stdio.write_out("wake: ${w.phrase}\n")?
             if w.rest.len() > 0 {
                 std.sys.Stdio.write_out("rest: ${w.rest}\n")?
             }
-            let reply = nara.voz.response_for(text, 1) ?? ""
+            let reply = nerivia.voz.response_for(text, 1) ?? ""
             std.sys.Stdio.write_out("respuesta: ${reply}\n")?
         } else {
             std.sys.Stdio.write_out("sin wake\n")?

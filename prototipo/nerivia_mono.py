@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Prototipo: charla reflexiva (ELIZA) + 'mono con editor' (muestreo de Thompson).
-Uso: python3 nara_mono.py   ('+' = me gustó, '-' = no me gustó, 'salir')"""
+Uso: python3 nerivia_mono.py   ('+' = me gustó, '-' = no me gustó, 'salir')"""
 import json, random, re
 from pathlib import Path
 
-MEMORIA = Path("nara_mono.json")
+MEMORIA = Path("nerivia_mono.json")
 # Se trabaja con tildes: sin ellas, "sé" (saber) y "se" se confunden.
 REFLEJO = {"yo":"tú","me":"te","mi":"tu","mis":"tus","estoy":"estás","soy":"eres",
            "quiero":"quieres","tengo":"tienes","puedo":"puedes","sé":"sabes",
@@ -108,7 +108,7 @@ def main():
                 ultima = None
             continue
         ultima, r = responder(t, pesos)
-        print("nara>", r)
+        print("nerivia>", r)
 
 if __name__ == "__main__":
     main()

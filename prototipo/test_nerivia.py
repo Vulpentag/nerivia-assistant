@@ -1,4 +1,4 @@
-import nara_mono as n
+import nerivia_mono as n
 def r(t, limpiar=True):
     if limpiar: n.estado["cuidado"] = None
     return n.responder(t, {})[1]

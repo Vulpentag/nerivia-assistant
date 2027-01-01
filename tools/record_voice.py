@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Graba frases con voz real para calibrar el wake de Nara.
+"""Graba frases con voz real para calibrar el wake de Nerivia.
 
 Graba 20 llamadas de activación y 20 frases parecidas que NO deben activar,
 primero en silencio y luego con música (o solo la condición que se pida).
@@ -32,11 +32,11 @@ from pathlib import Path
 SAMPLE_RATE = 16000
 CHANNELS = 1
 SAMPLE_WIDTH = 2
-DEFAULT_OUT = Path.home() / ".local/share/nara/voice-recordings"
+DEFAULT_OUT = Path.home() / ".local/share/nerivia/voice-recordings"
 DEFAULT_SECONDS = 3.0
 
 # 20 llamadas: reparto aproximado entre las tres frases de wake.
-WAKE_PHRASES = ["Oye Nara"] * 7 + ["Hola Nara"] * 7 + ["Hey Nara"] * 6
+WAKE_PHRASES = ["Oye Neri"] * 7 + ["Hola Neri"] * 7 + ["Hey Neri"] * 6
 
 # 20 frases parecidas que no deberían activar (compiten con el wake).
 DISTRACTORS = [
@@ -56,8 +56,8 @@ DISTRACTORS = [
     "Oye, abre el navegador",
     "Hola, abre Firefox",
     "Eres muy listo",
-    "Nara",
-    "Nara, abre Firefox",
+    "Nerivia",
+    "Nerivia, abre Firefox",
     "Oye, narra",
     "Hola, Sara",
 ]
@@ -235,7 +235,7 @@ def print_cases(cases: list[dict[str, str]]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Graba voz real para probar el wake de Nara (local, sin red).",
+        description="Graba voz real para probar el wake de Nerivia (local, sin red).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("Uso:", 1)[1] if "Uso:" in __doc__ else None,
     )

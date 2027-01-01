@@ -2,13 +2,13 @@
 
 ## A favor
 - Reduce activaciones por otras personas, visitas o la televisión.
-- Es local y encaja con "Nara vive en tu equipo".
+- Es local y encaja con "Nerivia vive en tu equipo".
 - Vosk tiene modelo de hablante (vosk-model-spk-0.4, unos 14 MB) que entrega un vector de voz
   y puede añadirse a un reconocedor con gramática.
 
 ## En contra
 - Una grabación o una voz clonada pueden engañarlo.
-- Con resfriado, ruido o frases muy cortas ("oye Nara") puede rechazar al dueño o aceptar a otro.
+- Con resfriado, ruido o frases muy cortas ("oye Neri") puede rechazar al dueño o aceptar a otro.
 - La huella de voz es un dato biométrico.
 - Usa una red neuronal preentrenada: revisar la decisión D7.
 

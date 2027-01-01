@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Helper de voz de Nara: audio local, sin red y sin decidir respuestas.
+"""Helper de voz de Nerivia: audio local, sin red y sin decidir respuestas.
 
 Escucha con pw-record, propone candidatos de wake con Vosk, los verifica con
 faster-whisper y envía eventos JSONL al núcleo Blood por stdout. Recibe por
 stdin órdenes JSONL del núcleo (`say`, `quit`) y habla con Piper + pw-play.
 
 El helper no elige frases ni acciones: si el texto verificado es de verdad el
-wake lo decide el núcleo Blood (`nara.wake` / `nara.voz`).
+wake lo decide el núcleo Blood (`nerivia.wake` / `nerivia.voz`).
 
 Uso:
-  python tools/nara_voice.py listen [--verify-model tiny] [--target MIC]
-  python tools/nara_voice.py listen --input-wav prueba.wav --no-play
-  python tools/nara_voice.py speak "Hola"
-  python tools/nara_voice.py mic-check --seconds 3
-  python tools/nara_voice.py diagnose --seconds 6
+  python tools/nerivia_voice.py listen [--verify-model tiny] [--target MIC]
+  python tools/nerivia_voice.py listen --input-wav prueba.wav --no-play
+  python tools/nerivia_voice.py speak "Hola"
+  python tools/nerivia_voice.py mic-check --seconds 3
+  python tools/nerivia_voice.py diagnose --seconds 6
 """
 from __future__ import annotations
 
@@ -45,22 +45,25 @@ SETTLE_MAX_SECONDS = 8.0
 SETTLE_MAX_CLIP_FRACTION = 0.02
 SETTLE_MAX_ABS_MEAN = 0.08
 SETTLE_MAX_RMS = 0.25
+# Tras hablar, se descarta el audio del micrófono durante un breve margen para
+# no despertar de nuevo con la propia voz o su eco en los audífonos.
+POST_SPEECH_SUPPRESS_SECONDS = 0.8
 
-WAKE_PHRASES = ("oye nara", "hola nara", "hey nara")
+WAKE_PHRASES = ("oye neri", "hola neri", "hey neri")
 PREFIXES = ("oye", "hola", "hey")
 # Competidores para que la gramática cerrada de Vosk no convierta cualquier
-# «oye ...» en «oye nara». No incluir «nada»: con voz real el modelo pequeño
-# confundía «nara» con «nada» y se perdían las llamadas. Aun así hace falta la
+# «oye ...» en «oye neri». No incluir «nada»: con voz real el modelo pequeño
+# confundía «neri» con «nada» y se perdían las llamadas. Aun así hace falta la
 # verificación de Whisper sobre el audio reciente.
 COMPETITOR_WORDS = (
     "clara", "cara", "mara", "narra", "nariz", "naranja",
-    "manana", "sara", "maria", "nara",
+    "manana", "sara", "maria",
 )
 DEFAULT_VOICE = "es_ES-sharvard-medium.onnx"
 
 
 def data_dir() -> Path:
-    return Path(os.environ.get("NARA_DATA", "~/.local/share/nara")).expanduser()
+    return Path(os.environ.get("NERIVIA_DATA", "~/.local/share/nerivia")).expanduser()
 
 
 def normalize_text(text: str) -> str:
@@ -85,7 +88,7 @@ def is_wake_candidate(text: str) -> bool:
     """True si la frase normalizada contiene un wake como palabras seguidas."""
     words = normalize_text(text).split()
     for i in range(len(words) - 1):
-        if words[i] in PREFIXES and words[i + 1] == "nara":
+        if words[i] in PREFIXES and words[i + 1] == "neri":
             return True
     return False
 
@@ -240,7 +243,7 @@ def piper_bin() -> str:
     found = shutil.which("piper")
     if found:
         return found
-    raise RuntimeError("no se encontró piper (¿ejecutas el venv de Nara?)")
+    raise RuntimeError("no se encontró piper (¿ejecutas el venv de Nerivia?)")
 
 
 def voice_model_path(voice: str | None = None) -> Path:
@@ -253,7 +256,7 @@ def voice_model_path(voice: str | None = None) -> Path:
         if not p.suffix:
             p = p.with_suffix(".onnx")
         return p
-    env_voice = os.environ.get("NARA_VOICE")
+    env_voice = os.environ.get("NERIVIA_VOICE")
     if env_voice:
         return voice_model_path(env_voice)
     return models / DEFAULT_VOICE
@@ -301,7 +304,7 @@ def speak_text(text: str, voice: str | None = None, play: bool = True) -> None:
     if not text:
         return
     model = voice_model_path(voice)
-    fd, tmp = tempfile.mkstemp(prefix="nara-tts-", suffix=".wav")
+    fd, tmp = tempfile.mkstemp(prefix="nerivia-tts-", suffix=".wav")
     os.close(fd)
     wav_path = Path(tmp)
     try:
@@ -354,8 +357,8 @@ def whisper_transcribe(model, audio) -> tuple[str, float]:
         beam_size=1,
         best_of=1,
         condition_on_previous_text=False,
-        initial_prompt="Órdenes para Nara: oye Nara, hola Nara, hey Nara.",
-        hotwords="Nara",
+        initial_prompt="Órdenes para Nerivia: oye Neri, hola Neri, hey Neri.",
+        hotwords="Neri",
         vad_filter=False,
     )
     texts: list[str] = []
@@ -420,6 +423,7 @@ class Listener:
         self.buffer: deque = deque()
         self.buffer_samples = 0
         self.pcm_tail = b""
+        self.suppress_until = 0.0
         self.capture = Capture(target)
         self.vosk_model = None
         self.recognizer = None
@@ -531,8 +535,11 @@ class Listener:
             message=f"{elapsed_ms} ms",
         )
         if self.capture.proc is not None:
-            # Descarta el audio capturado mientras Whisper verificaba.
+            # Descarta el audio capturado mientras Whisper verificaba y borra
+            # el histórico: si no, una verificación posterior podría volver a
+            # leer el mismo «oye neri» y responder en bucle.
             self.capture.drain()
+            self.reset_audio()
 
     def _verify(self, audio) -> tuple[str, float]:
         return whisper_transcribe(self.whisper, audio)
@@ -546,6 +553,7 @@ class Listener:
             text = str(msg.get("text", "")).strip()
             if not text:
                 return True
+            speak_started = time.monotonic()
             try:
                 speak_text(text, self.voice, play=self.play)
                 emit_event("spoken", text=text,
@@ -556,6 +564,11 @@ class Listener:
                 # No alimentar a Vosk con la propia voz ni con audio viejo.
                 self.capture.drain()
                 self.reset_audio()
+                spoke_for = time.monotonic() - speak_started
+                suppress = max(POST_SPEECH_SUPPRESS_SECONDS,
+                               spoke_for - 1.2 + POST_SPEECH_SUPPRESS_SECONDS)
+                self.suppress_until = time.monotonic() + suppress
+                self._debug(f"supresión tras hablar: {suppress:.1f} s")
         return True
 
     def _drain_commands(self, commands: "queue.Queue[dict]") -> tuple[bool, bool]:
@@ -642,6 +655,10 @@ class Listener:
                     emit_event("error", message=f"pw-record terminó (código {code})")
                     break
                 if data:
+                    if time.monotonic() < self.suppress_until:
+                        # Descarta el audio capturado mientras hablábamos o su
+                        # cola inmediata (eco en audífonos, buffering de pipe).
+                        continue
                     self.feed(data)
                     if self.debug:
                         debug_audio = (debug_audio + data)[-32000:]
@@ -726,7 +743,7 @@ def cmd_mic_check(args: argparse.Namespace) -> int:
 
     seconds = max(0.5, min(30.0, args.seconds))
     samples = int(round(seconds * SAMPLE_RATE))
-    fd, tmp = tempfile.mkstemp(prefix="nara-mic-", suffix=".wav")
+    fd, tmp = tempfile.mkstemp(prefix="nerivia-mic-", suffix=".wav")
     os.close(fd)
     path = Path(tmp)
     try:
@@ -788,7 +805,7 @@ def _record_to_pcm(seconds: float, target: str | None, save: Path | None):
         raise RuntimeError("no se encontró pw-record (¿PipeWire está activo?)")
     seconds = max(1.0, min(30.0, seconds))
     samples = int(round(seconds * SAMPLE_RATE))
-    fd, tmp = tempfile.mkstemp(prefix="nara-diag-", suffix=".wav")
+    fd, tmp = tempfile.mkstemp(prefix="nerivia-diag-", suffix=".wav")
     os.close(fd)
     tmp_path = Path(tmp)
     try:
@@ -799,7 +816,7 @@ def _record_to_pcm(seconds: float, target: str | None, save: Path | None):
         if target:
             cmd.extend(["--target", target])
         cmd.append(str(tmp_path))
-        print(f"Grabando {seconds:.1f} s... habla ahora (p. ej. «Oye Nara»).", flush=True)
+        print(f"Grabando {seconds:.1f} s... habla ahora (p. ej. «Oye Neri»).", flush=True)
         try:
             subprocess.run(cmd, stdout=subprocess.DEVNULL,
                            stderr=subprocess.PIPE, timeout=seconds + 10)
@@ -914,7 +931,7 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Helper de voz local de Nara (audio, STT y TTS).")
+        description="Helper de voz local de Nerivia (audio, STT y TTS).")
     sub = parser.add_subparsers(dest="command", required=True)
 
     listen = sub.add_parser("listen", help="escuchar y emitir eventos JSONL")

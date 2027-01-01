@@ -1,10 +1,10 @@
-# Matemáticas de Nara
+# Matemáticas de Nerivia
 Cada resultado indica qué garantiza y qué NO.
 
 ## 1. Mono infinito (segundo lema de Borel-Cantelli)
 Si los sucesos A_n son independientes y la suma de P(A_n) diverge, ocurren infinitos de ellos
 con probabilidad 1. Con bloques de 9 teclas y 28 símbolos, p = 28^-9 en cada bloque y la suma
-diverge: "hola nara" aparece infinitas veces.
+diverge: "hola neri" aparece infinitas veces.
 No garantiza un plazo útil: 28^9 = 10 578 455 953 408 intentos de media.
 
 ## 2. Selección acumulativa

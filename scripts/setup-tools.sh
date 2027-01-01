@@ -1,11 +1,11 @@
 #!/bin/sh
-# Instala las herramientas de Nara sin sudo, en el home del usuario.
+# Instala las herramientas de Nerivia sin sudo, en el home del usuario.
 # Uso: ./scripts/setup-tools.sh
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-DATA=${NARA_DATA:-"$HOME/.local/share/nara"}
-export NARA_DATA="$DATA"
+DATA=${NERIVIA_DATA:-"$HOME/.local/share/nerivia"}
+export NERIVIA_DATA="$DATA"
 LOCAL_BIN="$HOME/.local/bin"
 BLOOD_BIN="$HOME/.blood/bin"
 
@@ -76,7 +76,7 @@ if [ ! -d "$DATA/models/whisper/models--Systran--faster-whisper-base" ] || \
     "$PY" - <<PY
 import os
 from faster_whisper import WhisperModel
-root = os.path.join(os.environ["NARA_DATA"], "models", "whisper")
+root = os.path.join(os.environ["NERIVIA_DATA"], "models", "whisper")
 for name in ("tiny", "base"):
     WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=4, download_root=root)
     print("listo:", name)

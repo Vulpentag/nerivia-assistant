@@ -1,5 +1,5 @@
 Package {
-    name: "nara"
+    name: "nerivia"
     version: "0.0.1"
-    entry: "nara.main"
+    entry: "nerivia.main"
 }

@@ -1,10 +1,10 @@
-// Emparejador de ordenes de Nara.
+// Emparejador de ordenes de Nerivia.
 //
 // Adaptado de HassIL (home-assistant/hassil, Apache-2.0): plantillas de frase
 // con alternativas `(a|b)`, opcionales `[el|la]`, listas `{lista:slot}`,
 // reglas `<nombre>` y comodin `{*:slot}`. Se reescribio el subconjunto
 // necesario en Blood para no depender de Python ni de Home Assistant.
-namespace nara.intents
+namespace nerivia.intents
 
 pub struct Token {
     pub text: str
@@ -372,19 +372,19 @@ pub fn Engine.match_text(e: Engine, text: str) -> Option<Match> {
     .None
 }
 
-/// Configuracion de ejemplo para pruebas y para el CLI `nara parse`.
+/// Configuracion de ejemplo para pruebas y para el CLI `nerivia parse`.
 pub fn demo_engine() -> Engine {
     let e = Engine.new()
     e.add_list("apps", ["firefox", "navegador", "opencode", "calculadora", "terminal"].to_vec())
     e.add_rule("abrir", "(abre|abrir|lanza|lanzar|inicia) [el|la]")
     e.add_intent("abrir_opencode", [
-        "[oye] [nara] <abrir> opencode [y] (escribe|haz|crea|programa|pide) [que] [me] {*:prompt}",
+        "[oye] [neri] <abrir> opencode [y] (escribe|haz|crea|programa|pide) [que] [me] {*:prompt}",
     ].to_vec())
     e.add_intent("abrir_app", [
-        "[oye] [nara] <abrir> {apps:app} [por favor]",
+        "[oye] [neri] <abrir> {apps:app} [por favor]",
     ].to_vec())
     e.add_intent("continuar", [
-        "[oye] [nara] (continua|sigue|hazlo otra vez) [por favor]",
+        "[oye] [neri] (continua|sigue|hazlo otra vez) [por favor]",
     ].to_vec())
     e
 }
@@ -406,7 +406,7 @@ test "abre una app de la lista" {
 }
 
 test "acepta la palabra clave y el articulo opcional" {
-    let m = demo_match("Oye Nara, abre la calculadora")
+    let m = demo_match("Oye Neri, abre la calculadora")
     assert m.intent == "abrir_app"
     assert (m.slots.lookup("app") ?? "") == "calculadora"
 }
@@ -424,7 +424,7 @@ test "abrir opencode a secas sigue siendo abrir app" {
 }
 
 test "continuar sin argumentos" {
-    let m = demo_match("Nara, continúa por favor")
+    let m = demo_match("Neri, continúa por favor")
     assert m.intent == "continuar"
 }
 

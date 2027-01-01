@@ -1,12 +1,12 @@
-# Nara — Diseño completo del proyecto
+# Nerivia — Diseño completo del proyecto
 
 | Campo | Valor |
 |---|---|
 | Documento | Diseño técnico y de producto (fuente de verdad de la conversación) |
 | Versión | 0.3 — 31 de diciembre de 2026 |
 | Estado | Fase 0 completada; prototipo Python y experimentos de voz/gestos en curso; fases 1–5 propuestas |
-| Código | `~/nara` (git local, sin publicar todavía) |
-| Nombre | **Nara** (decidido, ver §4) |
+| Código | `~/nerivia` (git local, sin publicar todavía) |
+| Nombre | **Nerivia** (decidido, ver §4) |
 | Publicación | GitHub y código abierto más adelante (decisión del usuario) |
 
 > **Nota de transparencia.** Este documento está escrito para que una persona o
@@ -23,7 +23,7 @@
 [PARA-IA.md](PARA-IA.md) (guía de entrada), [VOZ-DUENO.md](VOZ-DUENO.md)
 (voz del dueño), [ANALISIS-PC.md](ANALISIS-PC.md), [OSS.md](OSS.md),
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) y
-[prototipo/nara_mono.py](../prototipo/nara_mono.py) (boceto Python de ELIZA,
+[prototipo/nerivia_mono.py](../prototipo/nerivia_mono.py) (boceto Python de ELIZA,
 crisis y Thompson; no es el núcleo Blood).
 
 ---
@@ -43,11 +43,11 @@ Protocolo de trabajo para personas y para IAs:
    decisión explícita del usuario. La gracia del proyecto es lograr la
    sensación de IA con algoritmos clásicos y locales.
 5. No crear archivos de modelo, `venv` ni binarios dentro del repo. Viven en
-   `~/.local/share/nara/` (ver §15).
+   `~/.local/share/nerivia/` (ver §15).
 6. No ejecutar comandos de shell arbitrarios dictados por voz.
 7. Si se pregunta a la asistente si es humana o una IA, responde con la verdad
    (§7.9).
-8. Si Nara no sabe algo, lo dice explícitamente y pide que se lo enseñen; lo
+8. Si Nerivia no sabe algo, lo dice explícitamente y pide que se lo enseñen; lo
    aprendido se guarda para próximas veces (§7.12).
 9. La cámara está apagada por defecto y no se guardan imágenes: el modo
    gestual es un experimento opcional (§6.5).
@@ -60,7 +60,7 @@ decisión del usuario.
 
 ## 1. Resumen
 
-**Nara** es una asistente de voz local para Linux escrita en **Blood**. No es
+**Nerivia** es una asistente de voz local para Linux escrita en **Blood**. No es
 un modelo de lenguaje: es un sistema de órdenes deterministas, memoria local y
 un **núcleo probabilístico** de algoritmos clásicos que se comporta como una
 IA pequeña que escucha, recuerda, se adapta al usuario y conversa de forma
@@ -68,7 +68,7 @@ reflexiva.
 
 Objetivo de experiencia:
 
-- Detectar la palabra clave sin nube (p. ej. «oye Nara»).
+- Detectar la palabra clave sin nube (p. ej. «oye Neri»).
 - Entender órdenes habladas en español: abrir aplicaciones, abrir OpenCode y
   dictarle una tarea de código, continuar una sesión, recordar acciones.
 - Responder con voz local (Piper), combinando plantillas fijas con frases
@@ -150,25 +150,25 @@ recordar y adaptar, no para alucinar.
 
 | Área | Qué existe | Estado |
 |---|---|---|
-| Repo Blood | `~/nara` con `package.blood` (`nara` 0.0.1, entry `nara.main`), `main.blood` | Hecho |
+| Repo Blood | `~/nerivia` con `package.blood` (`nerivia` 0.0.1, entry `nerivia.main`), `main.blood` | Hecho |
 | `src/intents.blood` | Plantillas `(a|b)`, `[opcional]`, `{lista:slot}`, `<regla>`, `{*:slot}` final; normalización español; `Engine.match_text` | Hecho, 7 tests |
 | `src/nlg.blood` | Gramática `#simbolo#`, alternativas ponderadas, variables, RNG determinista, `render_for` con fallback `situacion → prefijo → generico` | Hecho, 6 tests |
-| `src/wake.blood` | Wake `oye nara` / `hola nara` / `hey nara` como palabras seguidas; `nara` a secas y frases parecidas no activan; devuelve frase y resto normalizado | Hecho (rama `prototipo/voz`), 4 tests |
+| `src/wake.blood` | Wake `oye neri` / `hola neri` / `hey neri` como palabras seguidas; `neri` a secas y frases parecidas no activan; devuelve frase y resto normalizado | Hecho (rama `prototipo/voz`), 4 tests |
 | `src/voz.blood` | Gramática de respuestas habladas (`¿Sí? Dime.`, `Dime.`, `¿Sí?`, `Te escucho.`) y `response_for` | Hecho (rama `prototipo/voz`), 2 tests |
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho (rama `prototipo/voz`) |
-| Helper de voz | `tools/nara_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho (rama `prototipo/voz`); falta voz real |
-| Pruebas de voz | `tools/test_nara_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
+| Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho (rama `prototipo/voz`); falta voz real |
+| Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
 | Calidad | `blood check` OK, `blood test` 19/19, `blood lint` 0 avisos | Medido (rama `prototipo/voz`) |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
-| Runtime Python | Python 3.12.16 en `~/.local/share/nara/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
-| Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nara/models/` | Hecho |
+| Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
+| Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
 | Instalación | `scripts/setup-tools.sh` sin `sudo`; probado en modo idempotente | Hecho |
 | Documentación | `README.md`, `docs/ANALISIS-PC.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
-| Prototipo Python | `prototipo/nara_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nara.py`; no es el núcleo Blood | Hecho; pruebas OK |
+| Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
-| Nombre y rutas | Proyecto renombrado a Nara: paquete `nara`, namespace `nara`, repo `~/nara`, runtime `~/.local/share/nara` (30-12-2026) | Hecho |
+| Nombre y rutas | Proyecto renombrado de Nara a Nerivia: paquete `nerivia`, namespace `nerivia`, repo `~/nerivia`, runtime `~/.local/share/nerivia` (31-12-2026) | Hecho |
 | Publicación | GitHub y código abierto decididos para más adelante; repo git local ya inicializado | Decidido |
 
 ### 3.2 Medido en este equipo
@@ -176,16 +176,16 @@ recordar y adaptar, no para alucinar.
 | Medición | Resultado |
 |---|---|
 | Captura de micrófono con `pw-record` | Funciona: 61 430 bytes en 2 s a 16 kHz mono s16; prueba reciente con señal (RMS 328,7, pico 1486) |
-| Micrófono del portátil con `nara mic` (31-12-2026) | Fuente predeterminada: Ryzen HD Audio analógica, volumen 1.00; 2 s → RMS −27,3 dBFS, pico −13,2 dBFS; 3 s → RMS −27,0 dBFS, pico −11,6 dBFS; hay señal, falta confirmar voz humana |
+| Micrófono del portátil con `nerivia mic` (31-12-2026) | Fuente predeterminada: Ryzen HD Audio analógica, volumen 1.00; 2 s → RMS −27,3 dBFS, pico −13,2 dBFS; 3 s → RMS −27,0 dBFS, pico −11,6 dBFS; hay señal, falta confirmar voz humana |
 | `parecord` | No fiable aquí (0 bytes con `--raw`, solo cabecera con WAV): descartado |
 | Vosk, gramática de 2 palabras (nombre anterior Eris) | ~40–150 ms; sin falsos positivos en los distractores sintéticos probados |
 | Vosk, una sola palabra (nombre anterior Eris) | Falsos positivos con «eres» y «Abre OpenCode…» (incluso confianza 1,0): descartado |
-| Vosk con «Nara» (audio sintético) | «Oye Nara», «Hola Nara» y «Hey Nara» exactas en 34–45 ms; sin embargo, la gramática forzada convierte «Oye, abre el navegador» y «Oye, nada» en «oye nara» (confianza 0,97–1,0); «Nara» suelto no pasa el filtro de frase exacta |
-| Whisper `tiny` como verificador de wake (audio sintético) | Reconoce «Oye Nara» y descarta «Oye, abre el navegador», pero confunde «Oye, nada» con «Oye Nara»; no basta como única verificación, calibrar con voz real |
+| Vosk con «Nerivia» (audio sintético) | «Oye Neri», «Hola Neri» y «Hey Neri» exactas en 34–45 ms; sin embargo, la gramática forzada convierte «Oye, abre el navegador» y «Oye, nada» en «oye neri» (confianza 0,97–1,0); «Nerivia» suelto no pasa el filtro de frase exacta |
+| Whisper `tiny` como verificador de wake (audio sintético) | Reconoce «Oye Neri» y descarta «Oye, abre el navegador», pero confunde «Oye, nada» con «Oye Neri»; no basta como única verificación, calibrar con voz real |
 | Whisper `tiny` | ~1,2 s («Abre Firefox») / ~1,3 s (frase larga); falla nombres sin ayuda |
 | Whisper `base` | ~2,3 s / ~2,6 s; acierta con `initial_prompt` + `hotwords` |
 | Whisper `small` | ~8,3–8,8 s; no compensa en este CPU |
-| Vosk con competidores + `[unk]` (audio sintético, 2 voces) | Mismos competidores y audios: mover `[unk]` de posición no cambió ninguna de 38 transcripciones; siguen falsos positivos («Oye, abre el navegador» → `oye nara` con davefx; «Hola, nada» → `hola nara` con davefx) |
+| Vosk con competidores + `[unk]` (audio sintético, 2 voces) | Mismos competidores y audios: mover `[unk]` de posición no cambió ninguna de 38 transcripciones; siguen falsos positivos («Oye, abre el navegador» → `oye neri` con davefx; «Hola, nada» → `hola neri` con davefx) |
 | Cámara + MediaPipe (prueba exploratoria, 31-12-2026) | VGA WebCam 640×480 30 fps; abrir 0,83 s; iniciar GestureRecognizer 0,18 s; ~13 fps y ~1 núcleo de CPU; sin guardar imágenes |
 | Piper | ~1,0 s frase corta / ~1,5 s frase larga; sin `ffmpeg` |
 | Tamaño en disco | venv ~450 MB; modelos: Piper 134 MB, Vosk 58 MB, Whisper 680 MB |
@@ -197,7 +197,7 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 
 ### 3.3 Lo que todavía no existe
 
-- Helper de voz (`tools/nara_voice.py`): existe el prototipo en la rama
+- Helper de voz (`tools/nerivia_voice.py`): existe el prototipo en la rama
   `prototipo/voz` (captura, wake, verificación, TTS y protocolo JSONL); faltan
   el dictado de órdenes, la captura continua con búfer y el daemon.
 - Grabaciones con voz real: los WAV de calibración aún no se han hecho y el
@@ -216,10 +216,10 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 
 ---
 
-## 4. Nombre: Nara (decidido)
+## 4. Nombre: Nerivia (decidido)
 
-**Decisión (30-12-2026):** la asistente se llama **Nara**. En español se usa
-con artículo femenino («Nara está lista», «se lo pedí a Nara»). «Eris» fue el
+**Decisión (30-12-2026):** la asistente se llama **Nerivia**. En español se usa
+con artículo femenino («Nerivia está lista», «se lo pedí a Nerivia»). «Eris» fue el
 nombre de trabajo inicial y se descartó.
 
 Motivos:
@@ -227,24 +227,24 @@ Motivos:
 - «Eris» suena como «eres» en español y ya existían proyectos de voz con ese
   nombre (`x4ynul/Eris-AI-voice-assistant`, `kunsangg/eris-voice-assistant`,
   `enricof64/eri`).
-- «Nara» es corta, poco común, fácil de pronunciar para el usuario y para el
+- «Nerivia» es corta, poco común, fácil de pronunciar para el usuario y para el
   TTS, y no choca con palabras comunes del español.
 - Se evaluaron también Alba (nombre común, muchos proyectos), Merope (tres
   sílabas, menos familiar para Vosk), Vera (choca con «verá»), Hestia (choque
-  con Hestia Control Panel) y Nayra (demasiado parecida a Nara).
+  con Hestia Control Panel) y Nayra (demasiado parecida a Nerivia).
 
 Renombrado realizado:
 
-- Paquete Blood `nara`, entry `nara.main`, namespaces `nara.intents` y
-  `nara.nlg`; CLI `nara parse` / `nara say`.
-- Repo en `~/nara`; datos y modelos en `~/.local/share/nara/`; configuración
-  prevista en `~/.config/nara/config.toml`; variable de entorno `NARA_DATA`.
-- Plantillas de ejemplo con `[oye] [nara]`; frases de wake iniciales:
-  «oye Nara», «hola Nara», «hey Nara».
+- Paquete Blood `nerivia`, entry `nerivia.main`, namespaces `nerivia.intents` y
+  `nerivia.nlg`; CLI `nerivia parse` / `nerivia say`.
+- Repo en `~/nerivia`; datos y modelos en `~/.local/share/nerivia/`; configuración
+  prevista en `~/.config/nerivia/config.toml`; variable de entorno `NERIVIA_DATA`.
+- Plantillas de ejemplo con `[oye] [nerivia]`; frases de wake iniciales:
+  «oye Neri», «hola Neri», «hey Neri».
 
 **Palabra clave: medido y pendiente.** Con audio sintético de Piper, Vosk
 reconoció las tres frases de dos palabras en 34–45 ms. Sin embargo, la
-gramática forzada de Vosk también devolvió «oye nara» para «Oye, abre el
+gramática forzada de Vosk también devolvió «oye neri» para «Oye, abre el
 navegador» y «Oye, nada» (confianza alta). Por eso el wake **no puede ser
 solo Vosk**: se añade una verificación en dos etapas (§6.2) y, como solución
 final, un modelo propio de openWakeWord cuando haya datos. La voz real del
@@ -252,8 +252,8 @@ usuario está aún sin probar.
 
 **Publicación:** el proyecto será open source en GitHub más adelante (decisión
 del usuario, 30-12-2026). No se publica todavía. Cuando se publique, comprobar
-que `nara-linux`, `nara-voice` u otro nombre de repo estén libres
-(`nara-voice` ya existe con 0 estrellas) y mantener «Nara» como nombre de la
+que `nerivia-linux`, `nerivia-voice` u otro nombre de repo estén libres
+(`nerivia-voice` ya existe con 0 estrellas) y mantener «Nerivia» como nombre de la
 asistente.
 
 ---
@@ -266,8 +266,8 @@ asistente.
 flowchart LR
     U["Usuario"] -->|"voz"| MIC["Micrófono"]
     MIC --> PW["pw-record<br/>(PipeWire)"]
-    PW --> HLP["Helper de voz<br/>tools/nara_voice.py"]
-    HLP -->|"eventos JSONL"| CORE["Núcleo Blood<br/>nara run / nara daemon"]
+    PW --> HLP["Helper de voz<br/>tools/nerivia_voice.py"]
+    HLP -->|"eventos JSONL"| CORE["Núcleo Blood<br/>nerivia run / nerivia daemon"]
     CORE -->|"speak / config JSONL"| HLP
     HLP --> VOSK["Vosk<br/>palabra clave"]
     HLP --> WHIS["faster-whisper base<br/>dictado"]
@@ -280,7 +280,7 @@ flowchart LR
     CORE --> ACT["Acciones<br/>apps / OpenCode"]
     ACT --> APPS["Apps del escritorio"]
     ACT --> OC["opencode run<br/>sesión y proyecto"]
-    CFG["~/.config/nara/config.toml"] --> CORE
+    CFG["~/.config/nerivia/config.toml"] --> CORE
     CFG --> HLP
 ```
 
@@ -288,8 +288,8 @@ flowchart LR
 
 | Pieza | Lenguaje | Responsabilidad | Por qué ahí |
 |---|---|---|---|
-| `nara` (núcleo) | Blood | Intenciones, NLG, clasificador, router, memoria, diálogo, decisión y orquestación | El proyecto quiere su núcleo en Blood; lógica auditable y tipada |
-| Helper de voz (`tools/nara_voice.py`) | Python 3.12 | Captura con `pw-record`, wake con Vosk, dictado con faster-whisper, TTS con Piper + `pw-play`, filtros de audio | Las librerías de STT/TTS son Python; se aíslan como proceso auxiliar |
+| `nerivia` (núcleo) | Blood | Intenciones, NLG, clasificador, router, memoria, diálogo, decisión y orquestación | El proyecto quiere su núcleo en Blood; lógica auditable y tipada |
+| Helper de voz (`tools/nerivia_voice.py`) | Python 3.12 | Captura con `pw-record`, wake con Vosk, dictado con faster-whisper, TTS con Piper + `pw-play`, filtros de audio | Las librerías de STT/TTS son Python; se aíslan como proceso auxiliar |
 | OpenCode | Externo | Ejecutar tareas de código y mantener sesión | Ya instalado (v2.7.0) y con `opencode run --format json --session` |
 | Apps del escritorio | Externo | Firefox, calculadora, terminal, etc. | Se lanzan directo, sin shell |
 | Datos | JSON/JSONL/TOML | Configuración, memoria, pesos aprendidos | Legibles, editables y borrables por el usuario |
@@ -303,12 +303,12 @@ cambiar sin tocar la lógica.
 
 | Comando (propuesto) | Uso |
 |---|---|
-| `nara parse "<frase>"` | Depurar intenciones y slots (ya existe) |
-| `nara say <situacion> [app]` | Probar NLG (ya existe) |
-| `nara run` | Bucle de voz en primer plano (fase 3) |
-| `nara daemon` | Igual que `run`, pensado para systemd de usuario (fase 4) |
-| `nara memory show` / `nara forget` | Inspeccionar o borrar lo aprendido (fase 2/4) |
-| `nara helper-listen` / `nara helper-speak` | Pruebas manuales del helper (fase 3) |
+| `nerivia parse "<frase>"` | Depurar intenciones y slots (ya existe) |
+| `nerivia say <situacion> [app]` | Probar NLG (ya existe) |
+| `nerivia run` | Bucle de voz en primer plano (fase 3) |
+| `nerivia daemon` | Igual que `run`, pensado para systemd de usuario (fase 4) |
+| `nerivia memory show` / `nerivia forget` | Inspeccionar o borrar lo aprendido (fase 2/4) |
+| `nerivia helper-listen` / `nerivia helper-speak` | Pruebas manuales del helper (fase 3) |
 
 ---
 
@@ -324,7 +324,7 @@ sequenceDiagram
     participant S as Memoria y aprendizaje
     participant A as Acción (app / OpenCode)
 
-    U->>H: "oye Nara, abre Firefox"
+    U->>H: "oye Neri, abre Firefox"
     H->>H: Vosk detecta frase de 2 palabras
     H->>H: captura hasta silencio (RMS/VAD)
     H->>H: Whisper base transcribe audio 16 kHz
@@ -361,10 +361,10 @@ sequenceDiagram
 
 1. `pw-record --rate 16000 --channels 1 --format s16` alimenta PCM al helper.
 2. Vosk escucha en continuo con una gramática de frases de dos palabras.
-   Además de las frases de wake (`oye nara`, `hola nara`, `hey nara`), conviene
+   Además de las frases de wake (`oye neri`, `hola neri`, `hey neri`), conviene
    incluir **competidores** (`oye nada`, `hola nada`, `hey nada`, `oye clara`,
    `hola clara`, `hey clara`, …) y `[unk]`, porque una gramática cerrada
-   fuerza cualquier «oye …» a «oye nara». En las pruebas sintéticas los
+   fuerza cualquier «oye …» a «oye neri». En las pruebas sintéticas los
    competidores quitaron algunos falsos positivos, pero no todos, y mover
    `[unk]` de posición no cambió ninguna transcripción (31-12-2026). Vosk
    actúa como **detector candidato** (spotter), no como juez final.
@@ -372,13 +372,13 @@ sequenceDiagram
    el helper guarda el buffer de audio (ventana de ~1,5–2 s) y lo verifica con
    Whisper `tiny` (o `base` si se prefiere precisión) antes de despertar:
    - el texto verificado debe contener la frase de wake como palabras
-     separadas (p. ej. «oye nara»), no como parte de otra frase;
+     separadas (p. ej. «oye neri»), no como parte de otra frase;
    - si no la contiene, se descarta el candidato y se sigue escuchando;
    - si la contiene, se acepta el wake y se captura la orden.
    La verificación añade ~1,2 s solo cuando Vosk cree haber oído el wake. En
    las pruebas sintéticas `tiny` descartó «Oye, abre el navegador», pero
-   confundió «Oye, nada» con «Oye Nara»: hay que calibrar con voz real y, si
-   hace falta, usar `base` o un modelo openWakeWord propio. «Nara» a secas no
+   confundió «Oye, nada» con «Oye Neri»: hay que calibrar con voz real y, si
+   hace falta, usar `base` o un modelo openWakeWord propio. «Nerivia» a secas no
    despierta.
 4. Al aceptar el wake:
    - se reproduce una respuesta breve («¿Sí?» / «Dime») o un tono corto;
@@ -432,12 +432,12 @@ antes de pedir la orden; el total desde fin de la orden no cambia.
 
 **Estado: experimento opcional, apagado por defecto.** Vive en una rama
 aparte y no forma parte del camino crítico ni de las fases 1–2. Surge de dos
-ideas del usuario: llamar a Nara mientras suena música (algo en lo que los
+ideas del usuario: llamar a Nerivia mientras suena música (algo en lo que los
 asistentes comerciales suelen fallar) y pedir atención con un gesto de las
 manos, como el «tiempo fuera» de los deportes.
 
-**Objetivo:** bajar la música y escuchar una orden sin decir «oye Nara» a
-gritos, y sin que la propia canción active a Nara.
+**Objetivo:** bajar la música y escuchar una orden sin decir «oye Neri» a
+gritos, y sin que la propia canción active a Nerivia.
 
 **Etapa A — dos aplausos, sin cámara (primera a probar):**
 
@@ -445,7 +445,7 @@ gritos, y sin que la propia canción active a Nara.
    no hace nada.
 2. Si los oye, pausa o baja la música (preferiblemente solo el flujo de
    música, no todos los sonidos) y escucha durante unos segundos sin exigir
-   «oye Nara».
+   «oye Neri».
 3. Si hay orden, la procesa; si no dices nada, restaura la música.
 
 Si las falsas activaciones son aceptables, no hace falta cámara para el caso
@@ -479,7 +479,7 @@ dos aplausos -> cámara 3 s -> gesto -> pausa -> orden -> restaurar música
   servir como referencia por app y para pausar solo el reproductor de música.
 - La música que sale de otro altavoz no se puede restar (no hay señal de
   referencia): ahí ayudarían el aislamiento de voz o los audífonos.
-- Si «oye Nara» aparece en el audio que se está reproduciendo, se descarta
+- Si «oye Neri» aparece en el audio que se está reproduciendo, se descarta
   como wake: es la canción. Tras un candidato se baja el volumen y se verifica
   la orden (y la voz del dueño, [VOZ-DUENO.md](VOZ-DUENO.md)).
 
@@ -510,7 +510,7 @@ decodificador, aprendizaje), pero con algoritmos clásicos baratos.
 Base conceptual:
 
 - **Efecto ELIZA** (Weizenbaum, 1966): las personas atribuyen comprensión a un
-  programa que refleja frases y guarda contexto. Nara usa esa idea de forma
+  programa que refleja frases y guarda contexto. Nerivia usa esa idea de forma
   consciente y honesta.
 - **Naive Bayes + softmax** para intención, **feature hashing + coseno** para
   similitud, **exponential weights / bandido** para respuestas, **n-gramas**
@@ -548,7 +548,7 @@ flowchart TD
 
 ### 7.2 Equivalencias con una IA
 
-| Pieza de una IA | En Nara | Técnica real |
+| Pieza de una IA | En Nerivia | Técnica real |
 |---|---|---|
 | Embeddings | Vector hash de 256 dims por frase | Feature hashing FNV-1a con signo ±1 sobre palabras, bigramas y trigramas de caracteres; normalización L2 |
 | Clasificador + softmax | Intención probable | Plantillas exactas + Naive Bayes multinomial online con suavizado de Laplace + softmax |
@@ -844,12 +844,12 @@ de inactividad vuelve a `Idle`.
 
 ### 7.12 «No sé» y aprendizaje por enseñanza
 
-Requisito explícito del usuario: **Nara debe decir cuando no sabe algo; así lo
+Requisito explícito del usuario: **Nerivia debe decir cuando no sabe algo; así lo
 aprende.** El «no lo sé» no es un fallo: es el comienzo de una clase corta.
 Regla de oro: nunca inventar. Si no hay conocimiento, se dice con claridad y se
 ofrece aprender; si el usuario no quiere enseñar, no pasa nada.
 
-| Situación | Qué dice Nara | Qué pregunta | Qué aprende |
+| Situación | Qué dice Nerivia | Qué pregunta | Qué aprende |
 |---|---|---|---|
 | App/alias desconocido | «No conozco "el visual".» | «¿Qué aplicación es?» | alias → app_id |
 | Orden desconocida | «No sé hacer eso todavía.» | «¿Qué debería hacer?» | ejemplo de frase → intención/acción existente (si es segura) |
@@ -860,7 +860,7 @@ ofrece aprender; si el usuario no quiere enseñar, no pasa nada.
 Flujo de enseñanza (estado `Esperando enseñanza` / `Teach`):
 
 1. El router o la memoria detecta que no hay conocimiento suficiente.
-2. Nara lo dice explícitamente y hace **una** pregunta concreta.
+2. Nerivia lo dice explícitamente y hace **una** pregunta concreta.
 3. Se guarda la pregunta pendiente y el tipo de enseñanza; si el usuario dice
    «no sé», «da igual» o hay timeout, se descarta sin insistir.
 4. La respuesta del usuario se interpreta según el tipo:
@@ -870,7 +870,7 @@ Flujo de enseñanza (estado `Esperando enseñanza` / `Teach`):
      existente de la lista segura; nunca a shell libre;
    - hecho: «París» o «La capital de Francia es París» → se guarda como
      respuesta a la pregunta pendiente.
-5. Nara confirma antes de guardar si hay duda: «¿Entendí bien que …?». Si es
+5. Nerivia confirma antes de guardar si hay duda: «¿Entendí bien que …?». Si es
    claro, guarda y responde «Vale, lo recordaré: …».
 6. En la siguiente ocasión, el conocimiento enseñado se consulta antes de
    decir «no lo sé»; al usarlo puede atribuirlo: «Según me enseñaste, …».
@@ -880,29 +880,29 @@ Flujo de enseñanza (estado `Esperando enseñanza` / `Teach`):
 Ejemplo de hecho:
 
 ```text
-Usuario: Nara, ¿cuál es la capital de Francia?
-Nara:    No lo sé. ¿Me lo enseñas?
+Usuario: Nerivia, ¿cuál es la capital de Francia?
+Nerivia:    No lo sé. ¿Me lo enseñas?
 Usuario: París.
-Nara:    Vale, lo recordaré: la capital de Francia es París.
+Nerivia:    Vale, lo recordaré: la capital de Francia es París.
 ... más tarde ...
-Usuario: Nara, ¿cuál es la capital de Francia?
-Nara:    Según me enseñaste, París.
+Usuario: Nerivia, ¿cuál es la capital de Francia?
+Nerivia:    Según me enseñaste, París.
 ```
 
 Ejemplo de app:
 
 ```text
-Usuario: Nara, abre el visual.
-Nara:    No conozco «el visual». ¿Qué aplicación es?
+Usuario: Nerivia, abre el visual.
+Nerivia:    No conozco «el visual». ¿Qué aplicación es?
 Usuario: Visual Studio Code.
-Nara:    Vale, lo recordaré. Abriendo Visual Studio Code.
+Nerivia:    Vale, lo recordaré. Abriendo Visual Studio Code.
 ```
 
 Ejemplo de límite seguro:
 
 ```text
-Usuario: Nara, borra todos mis archivos.
-Nara:    No sé hacer eso y no puedo ejecutar órdenes arbitrarias.
+Usuario: Nerivia, borra todos mis archivos.
+Nerivia:    No sé hacer eso y no puedo ejecutar órdenes arbitrarias.
          Solo puedo abrir aplicaciones y pedir código a OpenCode.
 ```
 
@@ -916,7 +916,7 @@ Almacenamiento (`knowledge.jsonl`, una línea por conocimiento):
   intención/acción), `alias` (se guarda en `profile.json`, no aquí).
 - Búsqueda: normalización exacta y, si no, similitud coseno del vector hash de
   la pregunta; umbral alto (p. ej. 0,82). Si hay varias respuestas cercanas y
-  distintas, Nara pregunta cuál; si ninguna supera el umbral, vuelve a decir
+  distintas, Nerivia pregunta cuál; si ninguna supera el umbral, vuelve a decir
   «No lo sé» y ofrece enseñar. Los hechos enseñados son del usuario: se
   etiquetan como tales, no como verdad verificada.
 - Lo enseñado no se inventa ni se generaliza solo: una respuesta sirve para
@@ -971,7 +971,7 @@ Notas de implementación:
 
 ## 9. Helper de voz y protocolo JSONL
 
-### 9.1 Responsabilidades del helper (`tools/nara_voice.py`)
+### 9.1 Responsabilidades del helper (`tools/nerivia_voice.py`)
 
 - Capturar con `pw-record` y reproducir con `pw-play`.
 - Cargar Vosk (wake), faster-whisper (dictado) y Piper (TTS).
@@ -981,8 +981,8 @@ Notas de implementación:
 - Emitir eventos y aceptar órdenes por JSONL (una línea = un JSON).
 - **No** clasificar intenciones ni decidir acciones.
 
-Se ejecuta con `~/.local/share/nara/venv/bin/python tools/nara_voice.py`.
-Los modelos se localizan bajo `~/.local/share/nara/models/` (o `NARA_DATA`).
+Se ejecuta con `~/.local/share/nerivia/venv/bin/python tools/nerivia_voice.py`.
+Los modelos se localizan bajo `~/.local/share/nerivia/models/` (o `NERIVIA_DATA`).
 
 ### 9.2 Protocolo JSONL (propuesto)
 
@@ -990,7 +990,7 @@ Helper → Blood:
 
 ```json
 {"type":"ready","models":{"wake":"vosk-small-es","stt":"base","tts":"es_ES-davefx-medium"}}
-{"type":"wake","phrase":"oye nara","confidence":0.93,"t":1767132600}
+{"type":"wake","phrase":"oye neri","confidence":0.93,"t":1767132600}
 {"type":"speech_start","t":1767132601}
 {"type":"speech_end","reason":"silence","duration_ms":1800}
 {"type":"transcript","text":"abre firefox","confidence":0.91,"duration_ms":2300,"stt_ms":2410}
@@ -1001,7 +1001,7 @@ Helper → Blood:
 Blood → Helper:
 
 ```json
-{"type":"configure","wake_phrases":["oye nara","hola nara","hey nara"],"stt_model":"base","hotwords":["Nara","Firefox","OpenCode","Blood"],"voice":"es_ES-davefx-medium","silence_ms":700}
+{"type":"configure","wake_phrases":["oye neri","hola neri","hey neri"],"stt_model":"base","hotwords":["Nerivia","Firefox","OpenCode","Blood"],"voice":"es_ES-davefx-medium","silence_ms":700}
 {"type":"speak","id":"r1","text":"Vale, abriendo Firefox."}
 {"type":"listen","mode":"command"}
 {"type":"stop"}
@@ -1014,7 +1014,7 @@ Reglas:
 - Si el helper muere, el daemon lo reinicia con backoff y vuelve a `Idle`.
 - Todo es local; no hay sockets de red en la v1. Si más adelante se separa en
   servicios, se puede seguir el estilo de Wyoming (JSONL + PCM).
-- Para depurar sin micro: `tools/nara_voice.py --wav archivo.wav --once`
+- Para depurar sin micro: `tools/nerivia_voice.py --wav archivo.wav --once`
   (propuesto) transcribe un WAV y lo imprime, sin Vosk ni `pw-record`.
 
 ### 9.3 Ajustes de audio/STT/TTS
@@ -1063,7 +1063,7 @@ Reglas:
 - **Confirmación**: obligatoria si la confianza de STT es baja, si el prompt es
   demasiado corto o si el proyecto es ambiguo.
 - Timeout configurable y cancelación; el proceso OpenCode es independiente del
-  daemon (si falla, Nara sigue viva).
+  daemon (si falla, Nerivia sigue viva).
 
 ### 10.3 Política de seguridad
 
@@ -1082,12 +1082,12 @@ Reglas:
 
 ## 11. Configuración y datos
 
-### 11.1 Esquema orientativo de `~/.config/nara/config.toml`
+### 11.1 Esquema orientativo de `~/.config/nerivia/config.toml`
 
 ```toml
 [assistant]
-name = "Nara"                 # nombre definitivo
-wake_phrases = ["oye nara", "hola nara", "hey nara"]
+name = "Nerivia"                 # nombre definitivo
+wake_phrases = ["oye neri", "hola neri", "hey neri"]
 language = "es"
 voice = "es_ES-davefx-medium"
 honest_about_being_ai = true
@@ -1103,24 +1103,24 @@ max_command_ms = 8000
 model = "base"
 compute_type = "int8"
 cpu_threads = 4
-initial_prompt = "El usuario habla con Nara, una asistente para Linux. Aplicaciones: Firefox, OpenCode. Órdenes: abre Firefox, abre OpenCode y escribe código en Blood."
-hotwords = ["Nara", "Firefox", "OpenCode", "Blood"]
+initial_prompt = "El usuario habla con Nerivia, una asistente para Linux. Aplicaciones: Firefox, OpenCode. Órdenes: abre Firefox, abre OpenCode y escribe código en Blood."
+hotwords = ["Nerivia", "Firefox", "OpenCode", "Blood"]
 min_confidence = 0.75        # provisional, calibrar
 
 [tts]
 engine = "piper"
-voice_model = "~/.local/share/nara/models/piper/es_ES-davefx-medium.onnx"
+voice_model = "~/.local/share/nerivia/models/piper/es_ES-davefx-medium.onnx"
 play_command = "pw-play"
 
 [opencode]
 executable = "opencode"
-default_project = "nara"
+default_project = "nerivia"
 confirm_low_confidence = true
 auto_approve = false
 
-[projects.nara]
-path = "~/nara"
-aliases = ["nara", "el proyecto nara"]
+[projects.nerivia]
+path = "~/nerivia"
+aliases = ["nerivia", "el proyecto nerivia"]
 
 [apps.firefox]
 aliases = ["firefox", "navegador"]
@@ -1136,7 +1136,7 @@ aliases = ["terminal", "consola"]
 exec = "xterm"                # ajustar
 
 [memory]
-dir = "~/.local/share/nara"
+dir = "~/.local/share/nerivia"
 episodes_max = 5000
 recency_days = 14
 suggest_habits = false
@@ -1168,8 +1168,8 @@ save_images = false           # siempre false
 ### 11.2 Datos en disco
 
 ```text
-~/.config/nara/config.toml        configuración editable
-~/.local/share/nara/
+~/.config/nerivia/config.toml        configuración editable
+~/.local/share/nerivia/
   venv/                           Python 3.12 + dependencias
   models/
     vosk-model-small-es-0.42/
@@ -1184,10 +1184,10 @@ save_images = false           # siempre false
   style.json                      n-gramas/estadísticas de estilo
   voice-recordings/               WAV de calibración con voz real (local, borrable; no se versiona)
   experiments/gestures.jsonl      métricas numéricas del experimento gestual (sin imágenes)
-  logs/nara.log                   log rotativo (texto, sin audio por defecto)
+  logs/nerivia.log                   log rotativo (texto, sin audio por defecto)
 ```
 
-`$XDG_RUNTIME_DIR/nara/` (o `/tmp/opencode` en pruebas) se usa para WAV
+`$XDG_RUNTIME_DIR/nerivia/` (o `/tmp/opencode` en pruebas) se usa para WAV
 temporales, que se borran tras cada reproducción.
 
 ### 11.3 Ejemplos de datos
@@ -1208,7 +1208,7 @@ temporales, que se borran tras cada reproducción.
   },
   "preferences": {"tone": "cercano", "verbosity": "corta"},
   "sessions": {
-    "nara": {"session_id": "ses_xxx", "updated_at": "2026-12-30T22:20:00Z"}
+    "nerivia": {"session_id": "ses_xxx", "updated_at": "2026-12-30T22:20:00Z"}
   }
 }
 ```
@@ -1246,17 +1246,17 @@ Cómo se nota que mejora con el uso, sin entrenar un modelo:
 
 ### 12.1 Ejemplo de un día con la etapa 2
 
-1. «Oye Nara, abre el visual» → no conoce «visual»; pregunta «¿Qué
+1. «Oye Neri, abre el visual» → no conoce «visual»; pregunta «¿Qué
    aplicación es?».
 2. «Visual Studio Code» → confirma, guarda alias y abre.
-3. «Oye Nara, abre el visual» → abre directo y responde «Vale, abriendo
+3. «Oye Neri, abre el visual» → abre directo y responde «Vale, abriendo
    Visual Studio Code».
 4. «No, hoy quiero el navegador» → recompensa negativa para la respuesta
    anterior y corrección si hizo falta.
-5. «Oye Nara, ¿cuál es la capital de Francia?» → no lo sabe; dice «No lo sé.
+5. «Oye Neri, ¿cuál es la capital de Francia?» → no lo sabe; dice «No lo sé.
    ¿Me lo enseñas?» → «París» → «Vale, lo recordaré». La próxima vez responde
    «Según me enseñaste, París».
-6. «Oye Nara, ¿qué abrimos ayer?» → memoria recupera el episodio y responde
+6. «Oye Neri, ¿qué abrimos ayer?» → memoria recupera el episodio y responde
    sin inventar.
 
 ### 12.2 Qué se guarda y qué no
@@ -1275,10 +1275,10 @@ Cómo se nota que mejora con el uso, sin entrenar un modelo:
 - Tras 3 correcciones negativas, su probabilidad baja respecto al valor
   inicial.
 - Un alias enseñado una vez se reconoce en la siguiente orden.
-- Ante una app, orden o dato desconocido, Nara lo dice explícitamente y
+- Ante una app, orden o dato desconocido, Nerivia lo dice explícitamente y
   pregunta; no inventa ni ejecuta shell.
 - Tras enseñarle un hecho, lo recuerda en la siguiente pregunta y lo atribuye
-  («Según me enseñaste…»); si el usuario dice «no sé» cuando Nara pregunta, se
+  («Según me enseñaste…»); si el usuario dice «no sé» cuando Nerivia pregunta, se
   descarta la enseñanza sin insistir.
 - Una orden enseñada solo se acepta si mapea a una acción segura existente.
 - Tras una corrección de intención, la misma frase (o parecida) se clasifica
@@ -1297,7 +1297,7 @@ Sintaxis (subconjunto de HassIL reescrito en Blood):
 
 ```text
 (abre|abrir|lanza) [el|la] {apps:app}
-[oye] [nara] <abrir> opencode [y] (escribe|haz|crea) [que] {*:prompt}
+[oye] [nerivia] <abrir> opencode [y] (escribe|haz|crea) [que] {*:prompt}
 ```
 
 - `(a|b)`: alternativas; `[a|b]`: opcional; `{lista:slot}`: valores de una
@@ -1313,7 +1313,7 @@ Sintaxis (subconjunto de HassIL reescrito en Blood):
 ### 13.2 Gramática de respuestas (`src/nlg.blood`)
 
 ```blood
-let g = nara.nlg.Grammar.new()
+let g = nerivia.nlg.Grammar.new()
 g.add("abrir", "#open# #app#.", 1)
 g.add("open", "Vale, abriendo", 3)
 g.add("open", "Hecho, abro", 2)
@@ -1331,9 +1331,9 @@ let frase = g.render_for("abrir_ok", vars, 7)   // "Hecho, abro Firefox."
 ### 13.3 Comandos actuales
 
 ```sh
-cd ~/nara
+cd ~/nerivia
 export PATH="$HOME/.local/bin:$HOME/.blood/bin:$PATH"
-blood run -- parse "Oye Nara, abre la calculadora"
+blood run -- parse "Oye Neri, abre la calculadora"
 # intent: abrir_app
 # slot app: calculadora
 
@@ -1353,7 +1353,7 @@ blood check && blood test && blood lint
 
 Detalle completo en `docs/OSS.md`. Resumen:
 
-| Proyecto | Licencia | Uso en Nara | Estado |
+| Proyecto | Licencia | Uso en Nerivia | Estado |
 |---|---|---|---|
 | [Tracery](https://github.com/galaxykate/tracery) | Apache-2.0 | Idea de gramática `#simbolo#`; reimplementada con pesos, variables y situaciones en `src/nlg.blood` | Adaptado |
 | [HassIL](https://github.com/home-assistant/hassil) | Apache-2.0 | Sintaxis de plantillas de frase; subconjunto reimplementado en `src/intents.blood` | Adaptado |
@@ -1363,12 +1363,12 @@ Detalle completo en `docs/OSS.md`. Resumen:
 | [OpenCode](https://github.com/anomalyco/opencode) | MIT | Tareas de código vía `opencode run` | Ya instalado v2.7.0 |
 | [Mumbles](https://github.com/Vyeche/Mumbles) | MIT | Patrones: `pw-record`, RMS/silencio, filtro de alucinaciones, hilos de CPU | A adaptar en fase 3 |
 | [blood-vad](https://github.com/y0u-0/blood-vad) | MIT | VAD Silero en Blood para endpointing | Candidato fase 2/3 |
-| [openWakeWord](https://github.com/dscripka/openWakeWord) | Apache-2.0 | Modelo de wake entrenable para «Nara» | Futuro (fase 4+) |
+| [openWakeWord](https://github.com/dscripka/openWakeWord) | Apache-2.0 | Modelo de wake entrenable para «Nerivia» | Futuro (fase 4+) |
 | [Wyoming](https://github.com/OHF-Voice/wyoming) | MIT | Inspiración para IPC JSONL + PCM | Referencia |
 | [Leon](https://github.com/leon-ai/leon) | MIT | Organización de skills/intenciones | Referencia |
 | [OpenVoiceOS](https://github.com/OpenVoiceOS/ovos-core) | Apache-2.0 | Ideas de pipeline; demasiado pesado | Solo referencia |
 
-Criterio de licencias: el núcleo de Nara es MIT; Piper es GPL-3.0 y se usa
+Criterio de licencias: el núcleo de Nerivia es MIT; Piper es GPL-3.0 y se usa
 como programa separado (no se enlaza, no se copia su código); las ideas de
 Tracery/HassIL se reescribieron y se atribuyen en `THIRD_PARTY_NOTICES.md`.
 Los modelos descargados tienen sus propias licencias; no se meten en el repo.
@@ -1383,36 +1383,38 @@ atribuciones ya quedan preparadas.
 
 | Qué | Dónde |
 |---|---|
-| Repo | `~/nara` |
+| Repo | `~/nerivia` |
 | Blood | `~/.blood/bin/blood` |
 | uv | `~/.local/bin/uv` |
-| Python + dependencias | `~/.local/share/nara/venv` (Python 3.12.16) |
-| Modelos | `~/.local/share/nara/models/` |
-| Config | `~/.config/nara/config.toml` |
-| Datos/aprendizaje | `~/.local/share/nara/` (JSON/JSONL) |
+| Python + dependencias | `~/.local/share/nerivia/venv` (Python 3.12.16) |
+| Modelos | `~/.local/share/nerivia/models/` |
+| Config | `~/.config/nerivia/config.toml` |
+| Datos/aprendizaje | `~/.local/share/nerivia/` (JSON/JSONL) |
 | PATH | `~/.bashrc`: `export PATH="$HOME/.local/bin:$HOME/.blood/bin:$PATH"` |
 
 ### 15.2 Instalación reproducible
 
 ```sh
-cd ~/nara
+cd ~/nerivia
 ./scripts/setup-tools.sh
 ```
 
 El script no usa `sudo`: instala Blood, uv, Python 3.12, dependencias fijadas
 en `tools/requirements.txt`, voces Piper, Vosk es pequeño y Whisper `tiny` +
 `base`. Es idempotente. (Se corrigió la ruta de descompresión de Vosk para que
-quede en `models/`). El 30-12-2026, al pasar de Eris a Nara, se renombró el
-repo a `~/nara`, se movieron los modelos a `~/.local/share/nara/models/` y se
-recreó el venv en `~/.local/share/nara/venv/` para actualizar sus rutas
-internas.
+quede en `models/`). El 30-12-2026 se pasó de Eris a Nara. El 31-12-2026 se
+renombró Nara a Nerivia: el repo pasó a `~/nerivia`, los modelos y el venv a
+`~/.local/share/nerivia/` (se dejaron enlaces `~/nara` y
+`~/.local/share/nara` para no romper rutas antiguas del venv) y las variables
+de entorno pasaron a `NERIVIA_DATA`, `NERIVIA_VOICE` y
+`NERIVIA_VOICE_HELPER`.
 
 ### 15.3 Ejecución y servicio (propuesto)
 
-- Fase 3: `nara run` en una terminal para probar el bucle de voz.
-- Fase 4: unidad de usuario systemd (`~/.config/systemd/user/nara.service`) que
-  ejecute `nara daemon`, con `Restart=on-failure` y logs en
-  `~/.local/share/nara/logs/nara.log`.
+- Fase 3: `nerivia run` en una terminal para probar el bucle de voz.
+- Fase 4: unidad de usuario systemd (`~/.config/systemd/user/nerivia.service`) que
+  ejecute `nerivia daemon`, con `Restart=on-failure` y logs en
+  `~/.local/share/nerivia/logs/nerivia.log`.
 - Registro en autostart gráfico opcional; no requiere root.
 
 ---
@@ -1421,15 +1423,15 @@ internas.
 
 | Fase | Nombre | Entregables | Criterio de salida | Estado |
 |---|---|---|---|---|
-| 0 | Base | Análisis PC, herramientas, `intents`, `nlg`, docs, renombrado a Nara | `blood check/test/lint` OK; 13 tests | **Completada** |
+| 0 | Base | Análisis PC, herramientas, `intents`, `nlg`, docs, renombrado a Nerivia | `blood check/test/lint` OK; 13 tests | **Completada** |
 | 1 | Núcleo probabilístico | `text`, `features`, `classifier`, `router`, semilla NB, tests | Clasificación con umbrales y router pasan batería de frases; <10 ms | Propuesta |
 | 2 | Memoria, conocimiento y conversación | `memory`, `knowledge`, `reflection`, `dialogue`, `learner`, `style`, persistencia JSON, flujo «no sé → enseñar», olvido | Alias y hechos aprendidos, «no sé» honesto, recuerdo real, recompensas cambian pesos, «olvida» funciona | Propuesta |
-| 3 | Voz y acciones | Helper Python, protocolo JSONL, wake en dos etapas, `actions`, lanzador apps, `opencode run`, `nara run` | Prueba real: «oye Nara, abre Firefox» y «oye Nara, abre OpenCode y escribe …», con voz real | Propuesta |
+| 3 | Voz y acciones | Helper Python, protocolo JSONL, wake en dos etapas, `actions`, lanzador apps, `opencode run`, `nerivia run` | Prueba real: «oye Neri, abre Firefox» y «oye Neri, abre OpenCode y escribe …», con voz real | Propuesta |
 | 4 | Producto | `config.toml`, CLI `memory`, servicio systemd, logs, afinado con voz real | Uso diario estable; arranque automático; sin regresiones | Propuesta |
 | 5 | Publicación open source (más adelante) | CI (`blood check/test/lint`), README final, ejemplos, release v0.1, entrada en `awesome-blood` | Repo público en GitHub con licencia/atribuciones y release | Propuesta; pospuesta por decisión del usuario |
 
 Orden recomendado dentro de la fase 1: `text` + `features` → tests → `classifier`
-→ tests → `router` → integrar con `main.blood` (`nara parse --probs` o
+→ tests → `router` → integrar con `main.blood` (`nerivia parse --probs` o
 similar).
 
 **Experimentos opcionales (fuera de las fases, en ramas aparte):**
@@ -1447,7 +1449,7 @@ similar).
 
 ### 17.1 Pruebas automáticas (Blood)
 
-- `intents`: las 7 actuales + frases con «Nara» + app desconocida.
+- `intents`: las 7 actuales + frases con «Nerivia» + app desconocida.
 - `nlg`: las 6 actuales + `candidates` con ids + pesos por situación.
 - `features`: vector determinista, coseno de frases parecidas > no parecidas,
   invariancia a acentos.
@@ -1473,8 +1475,8 @@ similar).
 - `--wav archivo.wav --once` con audios de Piper y con grabaciones reales.
 - Wake en dos etapas: Vosk propone candidato y la verificación (Whisper
   `tiny`/`base`) confirma que la frase de wake está completa; probar
-  verdaderos positivos con «oye Nara», «hola Nara», «hey Nara» y distractores
-  como «Oye, abre el navegador», «Oye, nada», «Nara» suelto y «Eres muy
+  verdaderos positivos con «oye Neri», «hola Neri», «hey Neri» y distractores
+  como «Oye, abre el navegador», «Oye, nada», «Nerivia» suelto y «Eres muy
   listo».
 - Grabación: silencio, ruido, voz baja, frases largas (corte a 8 s), micrófono
   ocupado, `pw-record` ausente.
@@ -1486,11 +1488,11 @@ similar).
 ### 17.3 Pruebas con voz real (fase 3–4)
 
 Primero, grabar con `tools/record_voice.py` (local, 16 kHz mono, en
-`~/.local/share/nara/voice-recordings/`):
+`~/.local/share/nerivia/voice-recordings/`):
 
-- 20 llamadas de wake («Oye Nara», «Hola Nara», «Hey Nara»);
+- 20 llamadas de wake («Oye Neri», «Hola Neri», «Hey Neri»);
 - 20 frases parecidas que no deben activar («Oye, nada», «Hola, clara»,
-  «Oye, abre el navegador», «Nara» suelto, …);
+  «Oye, abre el navegador», «Nerivia» suelto, …);
 - los mismos casos en silencio y con música.
 
 Comparar con los mismos WAV: gramática de wake sola frente a gramática con
@@ -1567,9 +1569,9 @@ por etapa.
 | D10 | Memoria y pesos en JSON/JSONL legibles, con borrado | Privacidad, auditoría y facilidad de desarrollo | Propuesto |
 | D11 | OpenCode con `opencode run --format json --session`, sin `--auto` por defecto | Reutilizar sesión y controlar permisos | Vigente; validar en fase 3 |
 | D12 | Sin shell para lanzar apps; acciones en lista cerrada | Seguridad | Vigente |
-| D13 | Herramientas y modelos fuera del repo (`~/.local/share/nara`) | `blood check` rechaza symlinks y escanea el árbol; repo ligero | Vigente |
-| D14 | Licencia MIT para Nara; atribuciones separadas | Publicación open source futura | Vigente |
-| D15 | Nombre definitivo: **Nara** (renombrado hecho el 30-12-2026) | Elegido por el usuario; «Eris» se descartó por sonar como «eres» y por colisiones | Vigente |
+| D13 | Herramientas y modelos fuera del repo (`~/.local/share/nerivia`) | `blood check` rechaza symlinks y escanea el árbol; repo ligero | Vigente |
+| D14 | Licencia MIT para Nerivia; atribuciones separadas | Publicación open source futura | Vigente |
+| D15 | Nombre definitivo: **Nerivia** (renombrado desde Nara el 31-12-2026) | Elegido por el usuario; «Nara» se cambió por «Nerivia»; «Eris» se descartó por sonar como «eres» y por colisiones | Vigente |
 | D16 | «No sé» explícito y aprendizaje por enseñanza | Requisito del usuario: decir cuando no sabe algo para que lo aprenda (hechos, alias, órdenes seguras) | Vigente; se implementa en fase 2 |
 | D17 | GitHub y código abierto más adelante; por ahora repo local sin publicar | Decisión del usuario (30-12-2026) | Vigente |
 | D18 | Modo música y modo gestual como experimento opcional, apagado por defecto y sin guardar imágenes | Idea del usuario; privacidad y bajo riesgo | Vigente (experimento) |
@@ -1582,7 +1584,7 @@ por etapa.
 
 ### 20.1 Decisiones que necesita el usuario
 
-Resueltas: nombre **Nara** (D15), GitHub/open source más adelante (D17) y
+Resueltas: nombre **Nerivia** (D15), GitHub/open source más adelante (D17) y
 decir «no sé» para aprender (D16). Quedan:
 
 1. **Charla reflexiva**: ¿activada por defecto cuando la frase no es una orden,
@@ -1626,7 +1628,7 @@ decir «no sé» para aprender (D16). Quedan:
 
 | Término | Significado |
 |---|---|
-| Wake word | Frase que despierta a la asistente («oye Nara»). |
+| Wake word | Frase que despierta a la asistente («oye Neri»). |
 | Slot | Dato extraído de la frase (app, prompt, proyecto). |
 | Intención | Acción que el usuario quiere (`abrir_app`, `abrir_opencode`…). |
 | NLG | Generación de lenguaje natural: aquí, gramática ponderada para respuestas. |
@@ -1636,9 +1638,9 @@ decir «no sé» para aprender (D16). Quedan:
 | Bandido / Hedge | Algoritmo que sube o baja el peso de opciones según recompensa. |
 | Efecto ELIZA | Atribuir comprensión a un programa que refleja frases y guarda contexto. |
 | Episodio | Registro de un turno o acción en la memoria. |
-| Conocimiento enseñado | Hecho, alias u orden que el usuario enseñó cuando Nara dijo «no sé»; se guarda en `knowledge.jsonl` o `profile.json`. |
+| Conocimiento enseñado | Hecho, alias u orden que el usuario enseñó cuando Nerivia dijo «no sé»; se guarda en `knowledge.jsonl` o `profile.json`. |
 | Modo gestual | Experimento opcional y apagado por defecto: dos aplausos (y quizá un gesto de palma o «T») para pausar la música y escuchar una orden, sin guardar imágenes. |
-| Modo música | Uso de la referencia de audio del sistema (cancelación de eco) para oír a Nara mientras suena música. |
+| Modo música | Uso de la referencia de audio del sistema (cancelación de eco) para oír a Nerivia mientras suena música. |
 | RAG (aquí) | Recuperar recuerdos relevantes por similitud para usarlos en la respuesta. |
 
 ## Apéndice B. Referencias
@@ -1662,7 +1664,7 @@ decir «no sé» para aprender (D16). Quedan:
 ## Apéndice C. Fuera de alcance
 
 - **Proyecto Redmi 9A como servidor Linux headless** (`~/Descargas`): es un
-  proyecto personal independiente, no forma parte de Nara ni de su roadmap. Se
+  proyecto personal independiente, no forma parte de Nerivia ni de su roadmap. Se
   tomó de él únicamente el formato de documentación (nota de transparencia,
   tablas de estado, diagramas, riesgos y referencias). Cualquier idea de usar
   el teléfono como satélite de voz queda fuera de este documento y requeriría

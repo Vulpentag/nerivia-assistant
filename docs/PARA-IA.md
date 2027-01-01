@@ -1,19 +1,19 @@
-# Guía para una IA que continúe Nara
+# Guía para una IA que continúe Nerivia
 Leer: este archivo, DISENO.md, MATEMATICAS.md y FILOSOFIA.md.
 
 ## Estado
-Repo local `~/nara` con git. En `main`: intenciones, NLG y CLI en Blood (13 tests),
-prototipo Python `prototipo/nara_mono.py`, grabador `tools/record_voice.py` y docs.
+Repo local `~/nerivia` con git. En `main`: intenciones, NLG y CLI en Blood (13 tests),
+prototipo Python `prototipo/nerivia_mono.py`, grabador `tools/record_voice.py` y docs.
 En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara.
 En la rama `prototipo/voz`: prototipo básico de voz (19 tests en Blood):
-`src/wake.blood`, `src/voz.blood`, `tools/nara_voice.py` y
-`tools/test_nara_voice.py`; escucha con Vosk/Whisper y responde con Piper.
+`src/wake.blood`, `src/voz.blood`, `tools/nerivia_voice.py` y
+`tools/test_nerivia_voice.py`; escucha con Vosk/Whisper y responde con Piper.
 Probado en vivo con voz real el 31-12-2026 usando el **micrófono de audífonos
 con cable** (el micrófono interno del Acer Aspire A315-42 no capta sonido):
-Vosk detectó «oye nara» y «hola nara», Whisper `tiny` verificó y el usuario oyó
+Vosk detectó «oye neri» y «hola neri», Whisper `tiny` verificó y el usuario oyó
 la respuesta por audífonos. El helper descarta la saturación inicial del
 micrófono (2–4 s) y la gramática Vosk ya no incluye «nada» como competidor.
-Faltan negativas reales con ruido/música y revisar `hey nara`. El soporte de
+Faltan negativas reales con ruido/música y revisar `hey neri`. El soporte de
 modelo queda para otra versión (formato sin decidir). Lo demás es propuesto.
 
 ## Sistema
@@ -48,8 +48,8 @@ flowchart LR
 5. Unificar las fases entre OSS.md y DISENO.md.
 
 ## Almacenamiento binario (propuesta)
-- Binario para conteos, pesos y episodios; comando `nara export` a JSON para revisarlos.
-- Cabecera: "NARA", versión (u16), tipo (u16). Registro: longitud (u32), datos, CRC32.
+- Binario para conteos, pesos y episodios; comando `nerivia export` a JSON para revisarlos.
+- Cabecera: "NERIVIA", versión (u16), tipo (u16). Registro: longitud (u32), datos, CRC32.
 - Enteros little-endian, texto UTF-8.
 - Guardar en archivo temporal y renombrar, para no corromper datos.
 - "Olvida" borra también temporales y copias.

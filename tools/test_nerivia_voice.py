@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pruebas sin micrófono del helper de voz de Nara.
+"""Pruebas sin micrófono del helper de voz de Nerivia.
 
 Se ejecutan con el venv principal:
-  "$HOME/.local/share/nara/venv/bin/python" tools/test_nara_voice.py
+  "$HOME/.local/share/nerivia/venv/bin/python" tools/test_nerivia_voice.py
 """
 from __future__ import annotations
 
@@ -14,16 +14,16 @@ from pathlib import Path
 
 import numpy as np
 
-import nara_voice as nv
+import nerivia_voice as nv
 
 
 def test_normalizacion_y_candidatos() -> None:
-    assert nv.normalize_text("¡Oye, Nara!") == "oye nara"
-    assert nv.normalize_text("  HOLA   NARA  ") == "hola nara"
+    assert nv.normalize_text("¡Oye, Neri!") == "oye neri"
+    assert nv.normalize_text("  HOLA   NERI  ") == "hola neri"
     assert nv.normalize_text("Oye, mañana") == "oye manana"
-    for text in ("Oye Nara", "hola, nara", "Hey Nara.", "Oye Nara, abre Firefox"):
+    for text in ("Oye Neri", "hola, neri", "Hey Neri.", "Oye Neri, abre Firefox"):
         assert nv.is_wake_candidate(text), text
-    for text in ("Nara", "Oye nada", "Oye, clara", "Hola María",
+    for text in ("Nerivia", "Oye nada", "Oye, clara", "Hola María",
                  "Eres muy listo", "Oye, abre el navegador", ""):
         assert not nv.is_wake_candidate(text), text
 
@@ -34,10 +34,10 @@ def test_gramatica_de_vosk() -> None:
     for phrase in nv.WAKE_PHRASES:
         assert phrase in grammar, phrase
     assert "[unk]" in grammar
-    assert "oye nada" not in grammar  # «nada» hacía que Vosk perdiera «nara»
+    assert "oye nada" not in grammar  # «nada» hacía que Vosk perdiera «neri»
     assert "oye clara" in grammar
     assert "hola clara" in grammar
-    assert "nara" not in grammar  # una sola palabra no despierta
+    assert "neri" not in grammar  # una sola palabra no despierta
     assert len(grammar) == len(set(grammar))
     assert json.loads(nv.build_wake_grammar()) == grammar
 
@@ -71,9 +71,9 @@ def test_hablar_sin_reproducir() -> None:
     if not model.is_file():
         print("  (se salta síntesis: falta el modelo de voz)")
         return
-    before = {p.name for p in Path(tempfile.gettempdir()).glob("nara-tts-*")}
-    nv.speak_text("Hola, soy Nara.", play=False)
-    after = {p.name for p in Path(tempfile.gettempdir()).glob("nara-tts-*")}
+    before = {p.name for p in Path(tempfile.gettempdir()).glob("nerivia-tts-*")}
+    nv.speak_text("Hola, soy Nerivia.", play=False)
+    after = {p.name for p in Path(tempfile.gettempdir()).glob("nerivia-tts-*")}
     assert after <= before, "quedó un WAV temporal de TTS"
 
 

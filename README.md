@@ -1,4 +1,4 @@
-# Nara
+# Nerivia
 
 Asistente de voz local para Linux, escrita en [Blood](https://github.com/anomalyco/blood).
 No es un modelo de lenguaje: es un núcleo determinista de órdenes y respuestas
@@ -13,10 +13,12 @@ Otros documentos: [Filosofía](docs/FILOSOFIA.md), [Matemáticas](docs/MATEMATIC
 [Análisis del PC](docs/ANALISIS-PC.md) y [OSS](docs/OSS.md).
 
 Estado: **fase 0 completada** (análisis del equipo, herramientas instaladas,
-núcleo de intenciones + generador de respuestas en Blood, renombrado a Nara,
+núcleo de intenciones + generador de respuestas en Blood, renombrado a Nerivia,
 documentos nuevos y prototipo Python de charla/crisis) y **prototipo de voz
 básico** en la rama `prototipo/voz`: escucha por micrófono, detecta «oye/hola/hey
-Nara» y responde con voz local. Falta la prueba con voz humana real y el daemon.
+Neri» y responde con voz local. Probado en vivo con voz real (micrófono de
+audífonos con cable) el 31-12-2026 y con el nombre Nerivia el 1-1-2027; falta
+el daemon y las pruebas de negativas.
 El proyecto será open source en GitHub más adelante; por ahora es local (git ya
 inicializado).
 
@@ -26,7 +28,7 @@ El núcleo en Blood no necesita micrófono ni red:
 
 ```sh
 # Desde la raíz del repo, con blood en el PATH
-blood run -- parse "Oye Nara, abre la calculadora"
+blood run -- parse "Oye Neri, abre la calculadora"
 # intent: abrir_app
 # slot app: calculadora
 
@@ -37,8 +39,8 @@ blood run -- parse "Abre OpenCode y escribe una función en Blood que sume dos n
 blood run -- say abrir_ok Firefox
 # Hecho, abro Firefox.
 
-blood run -- wake "Oye Nara"
-# wake: oye nara
+blood run -- wake "Oye Neri"
+# wake: oye neri
 # respuesta: ¿Sí? Dime.
 
 blood run -- wake "Oye nada"
@@ -47,13 +49,13 @@ blood run -- wake "Oye nada"
 blood test   # 19 tests: plantillas, NLG, wake, voz y CLI
 ```
 
-El CLI `nara parse` usa una configuración de ejemplo (apps y plantillas); la
-carga desde `~/.config/nara/config.toml` y las acciones llegan en las
+El CLI `nerivia parse` usa una configuración de ejemplo (apps y plantillas); la
+carga desde `~/.config/nerivia/config.toml` y las acciones llegan en las
 siguientes fases.
 
 ## Prototipo de voz
 
-En la rama `prototipo/voz`, Nara ya responde a su nombre por voz; se probó en
+En la rama `prototipo/voz`, Nerivia ya responde a su nombre por voz; se probó en
 vivo con voz real usando el **micrófono de unos audífonos con cable** (el
 micrófono interno del Acer Aspire A315-42 no capta sonido). Detalles, límites y
 cómo elegir la entrada en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md):
@@ -61,11 +63,11 @@ cómo elegir la entrada en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md):
 ```sh
 blood run -- mic          # medir 3 s de micrófono (RMS y pico en dBFS)
 blood run -- diagnose     # niveles, Vosk y Whisper en unos segundos
-blood run -- run          # escuchar y responder a «Oye Nara», «Hola Nara» o «Hey Nara»
+blood run -- run          # escuchar y responder a «Oye Neri», «Hola Neri» o «Hey Neri»
 blood run -- run --debug  # igual, con calibración, nivel y Vosk por stderr
 ```
 
-El helper `tools/nara_voice.py` captura con `pw-record`, descarta la saturación
+El helper `tools/nerivia_voice.py` captura con `pw-record`, descarta la saturación
 inicial del micrófono, propone candidatos de wake con Vosk, verifica con
 Whisper `tiny` y habla con Piper + `pw-play`; el núcleo Blood
 (`src/wake.blood`, `src/voz.blood`) decide si el texto es el wake y qué
@@ -75,12 +77,12 @@ aquí.
 
 ## Prototipo Python y experimentos
 
-`prototipo/nara_mono.py` es un boceto en Python (no es el núcleo Blood) de
+`prototipo/nerivia_mono.py` es un boceto en Python (no es el núcleo Blood) de
 charla reflexiva estilo ELIZA, muestreo de Thompson y red de seguridad de
 crisis. Sus pruebas se ejecutan con:
 
 ```sh
-python3 prototipo/test_nara.py
+python3 prototipo/test_nerivia.py
 ```
 
 El **modo gestual** (dos aplausos para bajar la música y, si hace falta, un
@@ -92,7 +94,7 @@ todavía no está integrado.
 Para calibrar el wake con **voz real** hay un grabador local
 (`tools/record_voice.py`) que pide 20 llamadas y 20 frases parecidas, primero
 en silencio y luego con música, y guarda los WAV en
-`~/.local/share/nara/voice-recordings/` (fuera del repo):
+`~/.local/share/nerivia/voice-recordings/` (fuera del repo):
 
 ```sh
 python3 tools/record_voice.py --list
@@ -101,21 +103,21 @@ python3 tools/record_voice.py --conditions musica --music-file ~/Música/tema.wa
 ```
 
 Sin `--music-file`, la música se pone a mano cuando el script lo pida. Los
-audios son locales y se borran con `rm -rf ~/.local/share/nara/voice-recordings`.
+audios son locales y se borran con `rm -rf ~/.local/share/nerivia/voice-recordings`.
 
 ## Cómo aprende (y qué hace cuando no sabe)
 
-Nara nunca inventa: si no conoce una app, una orden o un dato, lo dice y pide
+Nerivia nunca inventa: si no conoce una app, una orden o un dato, lo dice y pide
 que se lo enseñen. Lo enseñado se guarda en local y se usa la próxima vez.
 
 ```text
-Usuario: Nara, ¿cuál es la capital de Francia?
-Nara:    No lo sé. ¿Me lo enseñas?
+Usuario: Nerivia, ¿cuál es la capital de Francia?
+Nerivia:    No lo sé. ¿Me lo enseñas?
 Usuario: París.
-Nara:    Vale, lo recordaré: la capital de Francia es París.
+Nerivia:    Vale, lo recordaré: la capital de Francia es París.
 ... más tarde ...
-Usuario: Nara, ¿cuál es la capital de Francia?
-Nara:    Según me enseñaste, París.
+Usuario: Nerivia, ¿cuál es la capital de Francia?
+Nerivia:    Según me enseñaste, París.
 ```
 
 Lo mismo con alias de apps («abre el visual» → «No conozco "el visual". ¿Qué
@@ -141,14 +143,14 @@ micrófono (PipeWire)
 
 Decisiones tomadas tras medir este equipo (ver [docs/ANALISIS-PC.md](docs/ANALISIS-PC.md)):
 
-- **Nombre**: **Nara** («oye Nara», «hola Nara», «hey Nara»). «Eris» se
+- **Nombre**: **Nerivia** («oye Neri», «hola Neri», «hey Neri»). «Eris» se
   descartó porque suena como «eres» y ya hay proyectos con ese nombre.
 - **Palabra clave**: Vosk con gramática restringida detecta candidatos en
   ~40 ms, pero la gramática forzada también confunde «Oye, abre el navegador»
-  con «oye Nara». Por eso el wake se verifica en dos etapas antes de despertar;
+  con «oye Neri». Por eso el wake se verifica en dos etapas antes de despertar;
   a futuro, modelo propio de openWakeWord.
 - **Dictado**: `faster-whisper` modelo `base` en CPU con `initial_prompt` y
-  `hotwords` (Firefox, OpenCode, Blood, Nara). `tiny` (~1,2 s) sirve para
+  `hotwords` (Firefox, OpenCode, Blood, Nerivia). `tiny` (~1,2 s) sirve para
   órdenes cortas y para verificar el wake; `small` (~8,5 s) no compensa.
 - **Voz de respuesta**: Piper, voces `es_ES-davefx-medium` y
   `es_ES-sharvard-medium`; se usa como programa externo (GPL-3.0).
@@ -165,12 +167,12 @@ Decisiones tomadas tras medir este equipo (ver [docs/ANALISIS-PC.md](docs/ANALIS
 main.blood              CLI de demostración (parse / say)
 src/intents.blood       plantillas de frase, inspiradas en HassIL
 src/nlg.blood           gramática de respuestas, inspirada en Tracery
-prototipo/nara_mono.py  boceto Python: ELIZA, crisis y Thompson (no es el núcleo)
-prototipo/test_nara.py  pruebas del prototipo Python
-src/wake.blood          detección de «oye/hola/hey nara» sobre texto (camino crítico)
+prototipo/nerivia_mono.py  boceto Python: ELIZA, crisis y Thompson (no es el núcleo)
+prototipo/test_nerivia.py  pruebas del prototipo Python
+src/wake.blood          detección de «oye/hola/hey neri» sobre texto (camino crítico)
 src/voz.blood           gramática de respuestas habladas básicas
-tools/nara_voice.py     helper de voz: pw-record, Vosk, Whisper, Piper, eventos JSONL
-tools/test_nara_voice.py pruebas sin micrófono del helper de voz
+tools/nerivia_voice.py     helper de voz: pw-record, Vosk, Whisper, Piper, eventos JSONL
+tools/test_nerivia_voice.py pruebas sin micrófono del helper de voz
 tools/record_voice.py   grabador local de voz real (silencio y música)
 tools/requirements.txt  dependencias Python fijadas (vosk, faster-whisper, piper-tts)
 scripts/setup-tools.sh  instalación sin sudo de Blood, uv, Python y modelos
@@ -186,7 +188,7 @@ THIRD_PARTY_NOTICES.md  atribuciones y licencias
 ```
 
 Las herramientas y los modelos no viven dentro del repo: se instalan en
-`~/.local/share/nara/` (`venv/` y `models/`). Blood va en `~/.blood` y `uv` en
+`~/.local/share/nerivia/` (`venv/` y `models/`). Blood va en `~/.blood` y `uv` en
 `~/.local/bin`.
 
 ## Instalar las herramientas

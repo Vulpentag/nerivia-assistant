@@ -1,9 +1,9 @@
-// Deteccion de la palabra clave de Nara sobre texto ya transcrito.
+// Deteccion de la palabra clave de Nerivia sobre texto ya transcrito.
 //
 // Forma parte del camino critico en Blood: el helper de voz propone texto,
-// pero aqui se decide si contiene `oye nara`, `hola nara` o `hey nara` como
-// palabras seguidas. `nara` a secas no despierta.
-namespace nara.wake
+// pero aqui se decide si contiene `oye neri`, `hola neri` o `hey neri` como
+// palabras seguidas. `neri` a secas no despierta.
+namespace nerivia.wake
 
 pub struct Wake {
     pub phrase: str
@@ -16,7 +16,7 @@ fn is_prefix(word: str) -> bool {
 
 /// Busca una frase de wake como palabras seguidas y devuelve lo que resta.
 pub fn detect(text: str) -> Option<Wake> {
-    let norm = nara.intents.normalize(text)
+    let norm = nerivia.intents.normalize(text)
     if norm.len() == 0 {
         return .None
     }
@@ -30,7 +30,7 @@ pub fn detect(text: str) -> Option<Wake> {
     while i + 1 < words.len() {
         let a = words.get_cloned(i) ?? ""
         let b = words.get_cloned(i + 1) ?? ""
-        if is_prefix(a) && b == "nara" {
+        if is_prefix(a) && b == "neri" {
             let phrase = "${a} ${b}"
             let rest_parts = Vec.new<str>()
             let j: u64 = i + 2
@@ -50,24 +50,24 @@ pub fn detect(text: str) -> Option<Wake> {
 }
 
 test "detecta las tres frases de wake aunque cambien signos y mayusculas" {
-    let a = detect("Oye Nara") ?? Wake { phrase: "", rest: "" }
-    assert a.phrase == "oye nara"
-    let b = detect("¡Hola, Nara!") ?? Wake { phrase: "", rest: "" }
-    assert b.phrase == "hola nara"
-    let c = detect("Hey Nara.") ?? Wake { phrase: "", rest: "" }
-    assert c.phrase == "hey nara"
+    let a = detect("Oye Neri") ?? Wake { phrase: "", rest: "" }
+    assert a.phrase == "oye neri"
+    let b = detect("¡Hola, Neri!") ?? Wake { phrase: "", rest: "" }
+    assert b.phrase == "hola neri"
+    let c = detect("Hey Neri.") ?? Wake { phrase: "", rest: "" }
+    assert c.phrase == "hey neri"
 }
 
 test "conserva el resto de la frase normalizado" {
-    let w = detect("Oye Nara, abre Firefox") ?? Wake { phrase: "", rest: "" }
-    assert w.phrase == "oye nara"
+    let w = detect("Oye Neri, abre Firefox") ?? Wake { phrase: "", rest: "" }
+    assert w.phrase == "oye neri"
     assert w.rest == "abre firefox"
 }
 
-test "no despierta con nara sola ni con frases parecidas" {
+test "no despierta con neri sola ni con frases parecidas" {
     let distractores = [
-        "Nara",
-        "Nara, abre Firefox",
+        "Nerivia",
+        "Nerivia, abre Firefox",
         "Oye, nada",
         "Oye, clara",
         "Oye, cara",
@@ -85,7 +85,7 @@ test "no despierta con nara sola ni con frases parecidas" {
 }
 
 test "exige que las palabras del wake sean seguidas" {
-    assert detect("oye por favor nara").is_none()
-    assert detect("nara oye").is_none()
+    assert detect("oye por favor neri").is_none()
+    assert detect("neri oye").is_none()
     assert detect("").is_none()
 }

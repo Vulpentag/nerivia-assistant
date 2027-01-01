@@ -1,6 +1,6 @@
 # Third-party notices
 
-Nara se distribuye bajo MIT (ver `LICENSE`). Este archivo recoge las ideas,
+Nerivia se distribuye bajo MIT (ver `LICENSE`). Este archivo recoge las ideas,
 sintaxis y patrones adaptados de otros proyectos.
 
 ## Codigo adaptado en `src/`

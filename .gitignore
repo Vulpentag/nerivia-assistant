@@ -4,7 +4,7 @@
 *.dll
 *.o
 *.obj
-/nara
+/nerivia
 
 # Entorno local de herramientas y modelos (no se versionan)
 .venv/
