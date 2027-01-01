@@ -1,0 +1,216 @@
+// Nucleo probabilistico de Nerivia (prototipo integrado).
+//
+// Un turno = percibir -> plantillas exactas + Naive Bayes -> router de
+// especialistas -> respuesta (reflexion o memoria) -> registrar episodio.
+// Todo es local y deterministico; no hay nube, LLM ni GPU. Esta version es
+// deliberadamente verde: la memoria vive en RAM y OpenCode solo se describe.
+namespace nerivia.nucleo
+
+pub struct Turno {
+    pub text: str
+    pub normalized: str
+    pub template: str
+    pub slot: str
+    pub intent: str
+    pub intent_confidence: f64
+    pub expert: str
+    pub expert_confidence: f64
+    pub response: str
+    pub nb_probs: Vec<(str, f64)>
+    pub expert_probs: Vec<(str, f64)>
+}
+
+pub struct Nucleo {
+    pub nb: nerivia.classifier.NaiveBayes
+    pub memory: nerivia.memoria.Memory
+    pub turns: u64
+}
+
+fn seed_examples(mut nb: nerivia.classifier.NaiveBayes) {
+    // Semilla inicial escrita a mano. En el prototipo se ampliara generando
+    // variantes desde las plantillas de `src/intents.blood`.
+    nb.observe("abre firefox", "abrir_app")
+    nb.observe("abre la calculadora", "abrir_app")
+    nb.observe("lanza el navegador", "abrir_app")
+    nb.observe("inicia terminal", "abrir_app")
+    nb.observe("abre opencode y escribe una funcion", "abrir_opencode")
+    nb.observe("abre opencode y crea un script", "abrir_opencode")
+    nb.observe("programa esto en opencode", "abrir_opencode")
+    nb.observe("continua por favor", "continuar")
+    nb.observe("sigue con lo de antes", "continuar")
+    nb.observe("me siento cansado", "charla")
+    nb.observe("mi jefe no me escucha", "charla")
+    nb.observe("quiero aprender blood", "charla")
+    nb.observe("me gusta la astronomia", "charla")
+    nb.observe("recuerdas lo que abrimos ayer", "memoria")
+    nb.observe("que hicimos la ultima vez", "memoria")
+    nb.observe("olvida lo que sabes de mi", "memoria")
+    nb.observe("buenos dias", "desconocido")
+    nb.observe("xyzzy plugh", "desconocido")
+}
+
+pub fn Nucleo.new() -> Nucleo {
+    let nb = nerivia.classifier.NaiveBayes.new()
+    seed_examples(mut nb)
+    Nucleo {
+        nb,
+        memory: nerivia.memoria.Memory.new(),
+        turns: 0,
+    }
+}
+
+/// Corrige/aprende en linea: suma un ejemplo etiquetado al clasificador.
+/// El siguiente turno ya usa el conteo actualizado, sin reiniciar.
+pub fn Nucleo.corregir(mut n: Nucleo, text: str, intent: str) {
+    n.nb.observe(text, intent)
+}
+
+pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
+    let pred = n.nb.predict(text)
+    let engine = nerivia.intents.demo_engine()
+    let matched = engine.match_text(text)
+    let template = match matched {
+        .Some(m) => m.intent.clone(),
+        .None => "",
+    }
+    let slot = match matched {
+        .Some(m) => {
+            if m.slots.lookup("app") is .Some(a) {
+                a
+            } else if m.slots.lookup("prompt") is .Some(p) {
+                p
+            } else {
+                ""
+            }
+        }
+        .None => "",
+    }
+    let ev = nerivia.router.evidence(text, template, pred.intent, pred.confidence, pred.margin)
+    let dec = nerivia.router.decide(ev)
+    let response = if dec.expert == "orden" {
+        if template == "abrir_app" && slot.len() > 0 {
+            "Vale, abriendo ${slot}."
+        } else if template == "continuar" {
+            "Vale, continuaria con la ultima tarea."
+        } else if pred.confidence >= 0.45 {
+            "Creo que quieres darme una orden, pero no reconozco la aplicacion."
+        } else {
+            "No entendi la orden. ¿Puedes repetirla?"
+        }
+    } else if dec.expert == "opencode" {
+        if template == "abrir_opencode" && slot.len() > 0 {
+            "Entendido. Prepararia OpenCode con: ${slot}."
+        } else {
+            "Suena a una tarea de codigo. Abre OpenCode y describeme que necesitas."
+        }
+    } else if dec.expert == "charla" {
+        nerivia.reflection.respond(text, n.turns)
+    } else if dec.expert == "memoria" {
+        let hits = n.memory.retrieve(text, now, 3, 0.12)
+        if hits.len() == 0 {
+            "No tengo registro de eso."
+        } else {
+            let h = hits.get_cloned(0) ?? nerivia.memoria.Hit { id: 0, score: 0.0, text: "", kind: "" }
+            "Recuerdo: ${h.text} (${h.kind})."
+        }
+    } else if ev.order_verb {
+        "No entendi la orden. ¿Puedes repetirla?"
+    } else {
+        "No lo se; no tengo informacion sobre eso."
+    }
+    n.memory.add(now, dec.expert, text, 1.0)
+    n.turns += 1
+    Turno {
+        text: text.clone(),
+        normalized: nerivia.intents.normalize(text),
+        template,
+        slot,
+        intent: pred.intent,
+        intent_confidence: pred.confidence,
+        expert: dec.expert,
+        expert_confidence: dec.confidence,
+        response,
+        nb_probs: pred.probs,
+        expert_probs: dec.probs,
+    }
+}
+
+priv fn demo() -> Nucleo {
+    let n = Nucleo.new()
+    n.memory.add(1_700_000_000, "action", "abre firefox", 1.0)
+    n.memory.add(1_700_086_400, "chat", "me siento cansado", 1.0)
+    n
+}
+
+test "una orden con plantilla se ejecuta como orden" {
+    let n = demo()
+    let t = n.respond("Abre Firefox, por favor", 1_700_100_000)
+    assert t.template == "abrir_app"
+    assert t.expert == "orden"
+    assert t.response == "Vale, abriendo firefox."
+}
+
+test "opencode se enruta como opencode y no ejecuta nada" {
+    let n = demo()
+    let t = n.respond("Abre OpenCode y escribe una funcion en Blood", 1_700_100_000)
+    assert t.expert == "opencode"
+    assert t.template == "abrir_opencode"
+    assert t.response.contains("OpenCode")
+    assert t.response.contains("funcion en Blood")
+}
+
+test "la charla reflexiva gana con primera persona" {
+    let n = demo()
+    let t = n.respond("Me siento cansado", 1_700_100_000)
+    assert t.expert == "charla"
+    assert t.response == "¿Por qué dices que te sientes cansado?"
+}
+
+test "la memoria recupera un episodio anterior por coseno y recencia" {
+    let n = Nucleo.new()
+    let ahora: i64 = 1_700_200_000
+    n.memory.add(ahora - 86400, "action", "abre firefox", 1.0)
+    n.memory.add(ahora - 86400, "chat", "me gusta la astronomia", 1.0)
+    let t = n.respond("recuerdas lo de firefox", ahora)
+    assert t.expert == "memoria"
+    assert t.response.contains("firefox")
+}
+
+test "sin registro la memoria lo dice y no inventa" {
+    let n = Nucleo.new()
+    let t = n.respond("recuerdas lo de jupiter", 1_700_200_000)
+    assert t.expert == "memoria"
+    assert t.response == "No tengo registro de eso."
+}
+
+test "lo desconocido responde con honestidad" {
+    let n = Nucleo.new()
+    let t = n.respond("xyzzy plugh", 1_700_200_000)
+    assert t.expert == "desconocido"
+    assert t.response == "No lo se; no tengo informacion sobre eso."
+}
+
+test "una orden sin app conocida no inventa la app" {
+    let n = demo()
+    let t = n.respond("abre el bloc de notas", 1_700_100_000)
+    assert t.template == ""
+    assert t.expert == "orden" || t.expert == "desconocido" || t.expert == "charla"
+    assert !t.response.contains("abriendo el bloc")
+}
+
+test "corregir en linea sube la probabilidad de la intencion corregida" {
+    let n = Nucleo.new()
+    let antes = n.respond("abre el bloc de notas", 1_700_100_000)
+    let p_antes = nerivia.classifier.prob_of(antes.nb_probs, "abrir_app")
+    n.corregir("abre el bloc de notas", "abrir_app")
+    let despues = n.respond("abre el bloc de notas", 1_700_100_000)
+    let p_despues = nerivia.classifier.prob_of(despues.nb_probs, "abrir_app")
+    assert p_despues > p_antes
+}
+
+test "el texto vacio cae en desconocido" {
+    let n = Nucleo.new()
+    let t = n.respond("   ", 1_700_100_000)
+    assert t.expert == "desconocido"
+    assert t.response == "No lo se; no tengo informacion sobre eso."
+}

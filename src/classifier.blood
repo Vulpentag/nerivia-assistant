@@ -1,0 +1,200 @@
+// Clasificador Naive Bayes multinomial online (prototipo del nucleo).
+//
+// Clases = intenciones. Cada feature es una palabra, bigrama o trigrama con
+// prefijo (ver `nerivia.features`). Usa suavizado de Laplace y softmax para
+// convertir los puntajes en probabilidades. Se entrena y se corrige en linea.
+namespace nerivia.classifier
+
+pub struct Prediction {
+    pub intent: str
+    pub confidence: f64
+    pub margin: f64
+    pub probs: Vec<(str, f64)>
+}
+
+pub struct NaiveBayes {
+    pub classes: Vec<str>
+    pub docs: Map<str, u64>
+    pub counts: Map<str, u64>
+    pub totals: Map<str, u64>
+    pub vocab: Set<str>
+    pub total_docs: u64
+    pub alpha: f64
+    pub temperature: f64
+}
+
+pub fn NaiveBayes.new() -> NaiveBayes {
+    NaiveBayes {
+        classes: Vec.new<str>(),
+        docs: Map.new<str, u64>(),
+        counts: Map.new<str, u64>(),
+        totals: Map.new<str, u64>(),
+        vocab: Set.new<str>(),
+        total_docs: 0,
+        alpha: 1.0,
+        temperature: 1.0,
+    }
+}
+
+/// Clave interna para el conteo (clase, feature). Los nombres de intencion y
+/// las features llevan prefijos, asi que `||` no colisiona.
+fn key(class: str, feature: str) -> str {
+    "${class}||${feature}"
+}
+
+pub fn NaiveBayes.ensure_class(mut nb: NaiveBayes, class: str) {
+    if !nb.docs.contains(class) {
+        nb.classes.push(class.clone())
+        nb.docs.insert(class.clone(), 0)
+        nb.totals.insert(class.clone(), 0)
+    }
+}
+
+/// Aprende un ejemplo etiquetado. Llamarlo otra vez tras una correccion
+/// actualiza los conteos sin reentrenar desde cero.
+pub fn NaiveBayes.observe(mut nb: NaiveBayes, text: str, class: str) {
+    nb.ensure_class(class)
+    let feats = nerivia.features.extract(text)
+    let prev_docs = nb.docs.lookup(class) ?? 0
+    nb.docs.insert(class.clone(), prev_docs + 1)
+    nb.total_docs += 1
+    let prev_total = nb.totals.lookup(class) ?? 0
+    nb.totals.insert(class.clone(), prev_total + feats.len())
+    for f in feats {
+        let k = key(class, f)
+        let prev = nb.counts.lookup(k) ?? 0
+        nb.counts.insert(key(class, f), prev + 1)
+        nb.vocab.insert(f.clone())
+    }
+}
+
+pub fn NaiveBayes.log_prior(nb: NaiveBayes, class: str) -> f64 {
+    let dc = (nb.docs.lookup(class) ?? 0).to_f64()
+    let k = nb.classes.len().to_f64()
+    let denom = nb.total_docs.to_f64() + nb.alpha * k
+    if denom == 0.0 {
+        return 0.0
+    }
+    std.f64.ln((dc + nb.alpha) / denom)
+}
+
+/// Puntaje(c) = log P(c) + sum log P(feature | c) con Laplace.
+pub fn NaiveBayes.score(nb: NaiveBayes, text: str, class: str) -> f64 {
+    let v = std.f64.max(nb.vocab.len().to_f64(), 1.0)
+    let total = (nb.totals.lookup(class) ?? 0).to_f64()
+    let denom = total + nb.alpha * v
+    let mut_score = nb.log_prior(class)
+    for f in nerivia.features.extract(text) {
+        let n = (nb.counts.lookup(key(class, f)) ?? 0).to_f64()
+        mut_score += std.f64.ln((n + nb.alpha) / denom)
+    }
+    mut_score
+}
+
+/// Softmax estable sobre los puntajes de todas las clases.
+pub fn NaiveBayes.probabilities(nb: NaiveBayes, text: str) -> Vec<(str, f64)> {
+    let out = Vec.new<(str, f64)>()
+    if nb.classes.len() == 0 {
+        return out
+    }
+    let raw = Vec.new<f64>()
+    let max_score = -std.f64.INFINITY
+    for c in nb.classes {
+        let s = nb.score(text, c) / nb.temperature
+        raw.push(s)
+        if s > max_score {
+            max_score = s
+        }
+    }
+    let sum = 0.0
+    for s in raw.view_of() {
+        sum += std.f64.exp(s - max_score)
+    }
+    if sum <= 0.0 {
+        return out
+    }
+    for i in 0..nb.classes.len() {
+        let c = nb.classes.get_cloned(i) ?? ""
+        let s = raw.get_cloned(i) ?? 0.0
+        out.push((c, std.f64.exp(s - max_score) / sum))
+    }
+    out
+}
+
+/// Probabilidad de una clase concreta dentro de una prediccion (0 si no esta).
+pub fn prob_of(probs: Vec<(str, f64)>, class: str) -> f64 {
+    for par in probs.view_of() {
+        if par.0 == class {
+            return par.1
+        }
+    }
+    0.0
+}
+
+/// Devuelve la intencion mas probable, su confianza y el margen sobre la segunda.
+pub fn NaiveBayes.predict(nb: NaiveBayes, text: str) -> Prediction {
+    let probs = nb.probabilities(text)
+    let intent = ""
+    let top = 0.0
+    let second = 0.0
+    for p in probs.view_of() {
+        let (c, pr) = p
+        if pr > top {
+            second = top
+            top = pr
+            intent = c.clone()
+        } else if pr > second {
+            second = pr
+        }
+    }
+    Prediction {
+        intent,
+        confidence: top,
+        margin: top - second,
+        probs,
+    }
+}
+
+test "naive bayes aprende intenciones separadas" {
+    let nb = NaiveBayes.new()
+    nb.observe("abre firefox", "abrir_app")
+    nb.observe("abre la calculadora", "abrir_app")
+    nb.observe("lanza el navegador", "abrir_app")
+    nb.observe("me siento cansado", "charla")
+    nb.observe("mi jefe no me escucha", "charla")
+    nb.observe("quiero aprender blood", "charla")
+    let p = nb.predict("abre firefox")
+    assert p.intent == "abrir_app"
+    assert p.confidence > 0.8
+    let q = nb.predict("me siento cansado")
+    assert q.intent == "charla"
+    assert q.confidence > 0.8
+    let suma = 0.0
+    for par in p.probs.view_of() {
+        suma += par.1
+    }
+    assert suma > 0.99 && suma < 1.01
+}
+
+test "la correccion en linea sube la probabilidad de la clase corregida" {
+    let nb = NaiveBayes.new()
+    nb.observe("abre firefox", "abrir_app")
+    nb.observe("abre la calculadora", "abrir_app")
+    nb.observe("me siento cansado", "charla")
+    nb.observe("quiero aprender blood", "charla")
+    let antes = nb.probabilities("abre el bloc de notas")
+    let p_charla_antes = prob_of(antes, "charla")
+    // El usuario corrige: esa frase era charla. Se aprende sin reiniciar.
+    nb.observe("abre el bloc de notas", "charla")
+    let despues = nb.probabilities("abre el bloc de notas")
+    let p_charla_despues = prob_of(despues, "charla")
+    assert p_charla_despues > p_charla_antes
+}
+
+test "sin ejemplos devuelve una prediccion vacia" {
+    let nb = NaiveBayes.new()
+    let p = nb.predict("hola")
+    assert p.intent == ""
+    assert p.confidence == 0.0
+    assert p.probs.len() == 0
+}

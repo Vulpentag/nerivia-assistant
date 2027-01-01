@@ -1,0 +1,204 @@
+// Router de especialistas del nucleo (prototipo).
+//
+// Expertos: orden, opencode, charla, memoria y desconocido. Cada uno tiene
+// pesos fijados a mano sobre las mismas evidencias (plantilla exacta, NB,
+// primera persona, pregunta, pistas de memoria u OpenCode). La salida es un
+// softmax; todavia no aprende pesos en linea.
+namespace nerivia.router
+
+pub struct Evidence {
+    pub template: str
+    pub nb_intent: str
+    pub nb_confidence: f64
+    pub nb_margin: f64
+    pub question: bool
+    pub first_person: bool
+    pub order_verb: bool
+    pub memory_cue: bool
+    pub opencode_cue: bool
+    pub empty: bool
+}
+
+pub struct Decision {
+    pub expert: str
+    pub confidence: f64
+    pub probs: Vec<(str, f64)>
+}
+
+pub const EXPERTS: [str; 5] = ["orden", "opencode", "charla", "memoria", "desconocido"]
+
+fn has_any(words: Vec<str>, targets: [str; 12]) -> bool {
+    for w in words.view_of() {
+        for t in targets {
+            if w == t {
+                return true
+            }
+        }
+    }
+    false
+}
+
+fn has_prefix_of(words: Vec<str>, prefixes: [str; 8]) -> bool {
+    for w in words.view_of() {
+        for p in prefixes {
+            if w.starts_with(p) {
+                return true
+            }
+        }
+    }
+    false
+}
+
+/// Construye las evidencias a partir del texto, la plantilla exacta (si la
+/// hay, `""` si no) y la prediccion de Naive Bayes.
+pub fn evidence(text: str, template: str, nb_intent: str, nb_confidence: f64, nb_margin: f64) -> Evidence {
+    let words = nerivia.features.tokens(text)
+    let first_person = has_any(words, ["me", "mi", "mis", "yo", "estoy", "soy", "quiero", "tengo", "puedo", "siento", "conmigo", "siento"])
+    let first = words.get_cloned(0) ?? ""
+    let starts_q = first == "que" || first == "como" || first == "cual" || first == "cuando" || first == "donde" || first == "quien" || first == "cuanto"
+    let question = text.contains("?") || starts_q
+    let order_verb = has_prefix_of(words, ["abre", "abrir", "lanza", "lanzar", "inicia", "continua", "sigue", "enciende"])
+    let memory_cue = has_any(words, ["recuerdas", "recordas", "ayer", "antes", "ultima", "dijiste", "dije", "hablamos", "memoria", "olvida", "olvidar", "pasado"])
+    let opencode_cue = has_any(words, ["opencode", "codigo", "programa", "funcion", "bug", "error", "compila", "proyecto", "archivo", "repositorio", "script", "test"])
+    Evidence {
+        template: template.clone(),
+        nb_intent: nb_intent.clone(),
+        nb_confidence,
+        nb_margin,
+        question,
+        first_person,
+        order_verb,
+        memory_cue,
+        opencode_cue,
+        empty: words.len() == 0,
+    }
+}
+
+fn score(expert: str, e: Evidence) -> f64 {
+    let s = 0.0
+    if expert == "orden" {
+        s += 0.0
+        if e.template == "abrir_app" || e.template == "continuar" { s += 3.0 }
+        if e.template == "abrir_opencode" { s += 0.4 }
+        if e.order_verb { s += 1.6 }
+        if e.nb_intent == "abrir_app" || e.nb_intent == "continuar" { s += 1.0 * e.nb_confidence }
+        if e.nb_intent == "abrir_opencode" { s += 0.2 }
+        if e.memory_cue { s -= 0.8 }
+    } else if expert == "opencode" {
+        s -= 0.6
+        if e.template == "abrir_opencode" { s += 3.2 }
+        if e.opencode_cue { s += 2.2 }
+        if e.order_verb { s += 0.3 }
+        if e.nb_intent == "abrir_opencode" { s += 1.2 * e.nb_confidence }
+        if e.memory_cue { s -= 0.5 }
+    } else if expert == "charla" {
+        s -= 0.4
+        if e.first_person { s += 1.3 }
+        if e.question { s += 0.4 }
+        if e.template == "" && e.nb_intent == "charla" { s += 1.3 * e.nb_confidence }
+        if e.template == "charla" { s += 2.0 }
+        if e.order_verb { s -= 1.2 }
+        if e.memory_cue { s -= 0.6 }
+        if e.opencode_cue { s -= 0.8 }
+    } else if expert == "memoria" {
+        s -= 1.0
+        if e.memory_cue { s += 2.3 }
+        if e.question && e.memory_cue { s += 0.5 }
+        if e.nb_intent == "memoria" || e.nb_intent == "recordar" || e.nb_intent == "olvidar" { s += 1.4 * e.nb_confidence }
+        if e.template == "memoria" || e.template == "recordar" || e.template == "olvidar" { s += 2.0 }
+        if e.order_verb && !e.memory_cue { s -= 0.6 }
+    } else {
+        s += 0.2
+        if e.empty { s += 2.0 }
+        if e.question && !e.first_person && !e.memory_cue { s += 0.6 }
+        if e.template == "" && e.nb_confidence < 0.45 { s += 1.5 }
+        if e.template != "" { s -= 1.5 }
+        if e.nb_intent == "desconocido" { s += 1.2 * e.nb_confidence }
+    }
+    s
+}
+
+/// Softmax sobre los cinco especialistas. La temperatura 1.0 es provisional.
+pub fn probabilities(e: Evidence) -> Vec<(str, f64)> {
+    let raw = Vec.new<f64>()
+    let max_score = -std.f64.INFINITY
+    for i in 0..EXPERTS.len() {
+        let x = EXPERTS[i].clone()
+        let s = score(x, e)
+        raw.push(s)
+        if s > max_score {
+            max_score = s
+        }
+    }
+    let sum = 0.0
+    for i in 0..EXPERTS.len() {
+        sum += std.f64.exp((raw.get_cloned(i) ?? 0.0) - max_score)
+    }
+    let out = Vec.new<(str, f64)>()
+    if sum <= 0.0 {
+        return out
+    }
+    for i in 0..EXPERTS.len() {
+        let s = raw.get_cloned(i) ?? 0.0
+        out.push((EXPERTS[i].clone(), std.f64.exp(s - max_score) / sum))
+    }
+    out
+}
+
+pub fn decide(e: Evidence) -> Decision {
+    let probs = probabilities(e)
+    let expert = ""
+    let top = 0.0
+    for par in probs.view_of() {
+        if par.1 > top {
+            top = par.1
+            expert = par.0.clone()
+        }
+    }
+    Decision { expert, confidence: top, probs }
+}
+
+test "una orden clara va a orden" {
+    let e = evidence("abre firefox", "abrir_app", "abrir_app", 0.9, 0.8)
+    let d = decide(e)
+    assert d.expert == "orden"
+    assert d.confidence > 0.7
+}
+
+test "opencode gana cuando se pide codigo y hay plantilla" {
+    let e = evidence("abre opencode y escribe una funcion", "abrir_opencode", "abrir_opencode", 0.85, 0.7)
+    let d = decide(e)
+    assert d.expert == "opencode"
+    assert d.confidence > 0.7
+}
+
+test "primera persona sin orden va a charla" {
+    let e = evidence("me siento cansado", "", "charla", 0.8, 0.6)
+    let d = decide(e)
+    assert d.expert == "charla"
+    assert d.confidence > 0.6
+}
+
+test "una pista de memoria va a memoria" {
+    let e = evidence("recuerdas lo que abrimos ayer", "", "memoria", 0.7, 0.5)
+    let d = decide(e)
+    assert d.expert == "memoria"
+    assert d.confidence > 0.6
+}
+
+test "el router nunca roba una orden con plantilla para charla" {
+    let e = evidence("me abre firefox", "", "abrir_app", 0.55, 0.2)
+    let d = decide(e)
+    assert d.expert != "charla"
+}
+
+test "texto vacio cae en desconocido" {
+    let e = evidence("", "", "", 0.0, 0.0)
+    let d = decide(e)
+    assert d.expert == "desconocido"
+    let suma = 0.0
+    for par in d.probs.view_of() {
+        suma += par.1
+    }
+    assert suma > 0.99 && suma < 1.01
+}

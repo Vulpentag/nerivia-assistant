@@ -1,0 +1,124 @@
+// Charla reflexiva estilo ELIZA (prototipo del nucleo).
+//
+// Reglas ordenadas y transformacion de pronombres; trabaja sobre texto ya
+// normalizado (minusculas, sin acentos ni signos). No es un modelo de lenguaje:
+// si no hay regla, devuelve una frase generica de la gramatica.
+namespace nerivia.reflection
+
+fn reflect_word(w: str) -> str {
+    let lower = std.text.ascii_lower_str(w)
+    if lower == "yo" { return "tu" }
+    if lower == "me" { return "te" }
+    if lower == "mi" { return "tu" }
+    if lower == "mis" { return "tus" }
+    if lower == "estoy" { return "estas" }
+    if lower == "soy" { return "eres" }
+    if lower == "quiero" { return "quieres" }
+    if lower == "tengo" { return "tienes" }
+    if lower == "puedo" { return "puedes" }
+    if lower == "se" { return "sabes" }
+    if lower == "voy" { return "vas" }
+    if lower == "siento" { return "sientes" }
+    if lower == "conmigo" { return "contigo" }
+    if lower.len() > 3 && lower.ends_with("me") {
+        // concentrarme -> concentrarte (solo si termina en -arme/-erme/-irme)
+        if lower.ends_with("arme") || lower.ends_with("erme") || lower.ends_with("irme") {
+            let base = lower[0..lower.len() - 2].clone()
+            return "${base}te"
+        }
+    }
+    w.clone()
+}
+
+/// Refleja pronombres y personas: "me siento" -> "te sientes".
+pub fn reflect(text: str) -> str {
+    let parts = Vec.new<str>()
+    for w in nerivia.features.tokens(text) {
+        parts.push(reflect_word(w))
+    }
+    std.text.join(parts, " ")
+}
+
+fn after(text: str, prefix: str) -> str {
+    if text.starts_with(prefix) {
+        text[prefix.len()..text.len()].trim()
+    } else {
+        ""
+    }
+}
+
+fn contains_any(text: str, words: [str; 8]) -> bool {
+    for w in nerivia.features.tokens(text) {
+        for t in words {
+            if w == t {
+                return true
+            }
+        }
+    }
+    false
+}
+
+/// Elige una respuesta reflexiva. `seed` solo desempata el fallback.
+pub fn respond(text: str, seed: u64) -> str {
+    let t = nerivia.intents.normalize(text)
+    if t.len() == 0 {
+        return "Te escucho."
+    }
+    let pregunta_identidad = t.contains("eres humano") || t.contains("eres humana") || t.contains("eres una ia") || t.contains("eres un robot") || t.contains("eres una maquina") || t.contains("eres real") || t.contains("eres un programa")
+    if pregunta_identidad {
+        return "No soy una persona. Soy un programa con reglas y memoria."
+    }
+    if t.contains("me siento ") {
+        let idx = t.find("me siento ") ?? 0
+        let resto = t[idx + 10..t.len()].trim()
+        if resto.len() > 0 {
+            return "¿Por qué dices que te sientes ${reflect(resto)}?"
+        }
+    }
+    let quiero = after(t, "quiero ")
+    if quiero.len() > 0 {
+        return "¿Qué te atrae de ${reflect(quiero)}?"
+    }
+    let gusta = after(t, "me gusta ")
+    if gusta.len() > 0 {
+        return "¿Qué es lo que más te gusta de ${reflect(gusta)}?"
+    }
+    let mi = after(t, "mi ")
+    if mi.len() > 0 {
+        return "Cuéntame más sobre tu ${reflect(mi)}."
+    }
+    if t.starts_with("no puedo ") {
+        return "¿Qué crees que te lo impide?"
+    }
+    if seed % 3 == 0 {
+        "Cuéntame más."
+    } else if seed % 3 == 1 {
+        "¿Qué más piensas sobre eso?"
+    } else {
+        "Entiendo. ¿Y entonces?"
+    }
+}
+
+test "refleja pronombres y personas" {
+    assert reflect("yo me siento cansado conmigo") == "tu te sientes cansado contigo"
+    assert reflect("quiero concentrarme") == "quieres concentrarte"
+}
+
+test "reglas basicas de charla" {
+    assert respond("Me siento cansado", 1) == "¿Por qué dices que te sientes cansado?"
+    assert respond("Mi jefe no me escucha", 1) == "Cuéntame más sobre tu jefe no te escucha."
+    assert respond("Quiero aprender Blood", 1) == "¿Qué te atrae de aprender blood?"
+    assert respond("Me gusta la astronomía", 1) == "¿Qué es lo que más te gusta de la astronomia?"
+    assert respond("No puedo concentrarme", 1) == "¿Qué crees que te lo impide?"
+}
+
+test "es honesta sobre no ser una persona" {
+    assert respond("¿Eres humana o una IA?", 1) == "No soy una persona. Soy un programa con reglas y memoria."
+}
+
+test "el fallback es determinista con la misma semilla" {
+    let a = respond("hola mundo", 7)
+    let b = respond("hola mundo", 7)
+    assert a == b
+    assert a.len() > 0
+}

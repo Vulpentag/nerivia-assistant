@@ -1,13 +1,15 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 40 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 50 %
+>
+> El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
 Nerivia es un proyecto pequeño y vivo. Esta guía existe para que cualquier persona
 (o una IA) sepa en pocos minutos **qué ya está hecho, qué está en curso y qué sigue**,
 sin tener que leer todo el diseño antes de empezar.
 
 <p align="center">
-  <img src="../assets/svg/progress.svg" alt="Progreso del proyecto Nerivia: aproximadamente 40 por ciento" width="100%">
+  <img src="../assets/svg/progress.svg" alt="Progreso del proyecto Nerivia (instantánea anterior)" width="100%">
 </p>
 
 ## Cómo leer esta guía
@@ -27,8 +29,8 @@ visual del avance; no es una métrica exacta.
 |---|---:|:---:|---|
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
-| **Núcleo probabilístico** | 10 % | ⬜ Pensado | Implementar `text`, `features`, `classifier` y `router` en Blood. |
-| **Memoria y conocimiento** | 10 % | ⬜ Pensado | Pasar el boceto Python a Blood: alias, hechos y «no sé → enséñame». |
+| **Núcleo probabilístico** | 45 % | 🟡 En curso | Prototipo integrado en Blood (features, Naive Bayes, router, ELIZA, memoria RAM); faltan umbrales calibrados e integración con voz. |
+| **Memoria y conocimiento** | 20 % | 🟡 En curso | Memoria episódica en RAM y recuperación por coseno; faltan persistencia, alias, hechos y «no sé → enséñame». |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -38,8 +40,13 @@ visual del avance; no es una métrica exacta.
       Python 3.12 en `~/.local/share/nerivia/venv`, modelos Vosk/Whisper/Piper.
 - [x] **Núcleo determinista en Blood:** `src/intents.blood` (plantillas de frase),
       `src/nlg.blood` (gramática ponderada), `src/wake.blood` (`oye/hola/hey neri`) y
-      `src/voz.blood` (respuestas habladas). **19 tests** en Blood; `blood check`,
-      `blood lint` (0 avisos) y `blood test` (19/19) OK.
+      `src/voz.blood` (respuestas habladas).
+- [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
+      `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
+      `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
+      **65 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      reales en [NUCLEO.md](NUCLEO.md): memoria solo en RAM, pesos del router fijos,
+      sin conexión con voz ni ejecución de OpenCode.
 - [x] **CLI de Blood:** `parse`, `say`, `wake`, `mic`, `run` y `diagnose` en `main.blood`.
 - [x] **Instalador local sin `sudo`:** `scripts/setup-tools.sh` instala Blood, `uv`,
       Python 3.12, dependencias fijadas y modelos en `~/.local/share/nerivia/`.
@@ -96,33 +103,42 @@ blood run -- run --debug
 orden corta («abre Firefox») capturada después del wake y documentada en
 `docs/PROTOTIPO-VOZ.md`.
 
-### 2. Iniciar el núcleo probabilístico en Blood
+### 2. Consolidar el prototipo de núcleo probabilístico
 
-**Qué falta:** `text`, `features`, `classifier` y `router` en `src/` siguiendo
-[docs/DISENO.md](DISENO.md) y [docs/MATEMATICAS.md](MATEMATICAS.md): features
-hasheadas, Naive Bayes online + plantillas, softmax y router de especialistas, con
-tests en Blood.
+**Ya hay:** prototipo verde en Blood con features hasheadas, Naive Bayes online +
+plantillas, softmax, router de especialistas, charla ELIZA, memoria episódica en RAM
+y 31 pruebas nuevas. Ver [NUCLEO.md](NUCLEO.md).
 
-**Criterio de terminado:** una frase desconocida se enruta con probabilidades,
-los tests pasan y el diseño explica cómo se actualiza con cada corrección del usuario.
+**Qué falta:** generar la semilla NB desde las plantillas, calibrar umbrales de
+confianza/margen (pedir confirmación en vez de ejecutar a ciegas), portar la red de
+seguridad de crisis del boceto Python, persistir memoria/perfil en JSON/JSONL con
+borrado, y conectar `nucleo.respond` al helper de voz.
 
-### 3. Memoria y «no sé → enséñame»
+**Criterio de terminado:** una orden dudosa pide confirmación; lo enseñado sobrevive
+a reinicios y se puede borrar; el turno de voz usa el núcleo; todo con pruebas en
+Blood y documentado en [NUCLEO.md](NUCLEO.md).
 
-**Qué falta:** pasar el boceto Python a Blood: memoria local en JSON/JSONL, alias de
-apps, hechos enseñados, flujo «No lo sé. ¿Me lo enseñas?», borrado/olvido y registro
-auditable. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
+### 3. Memoria persistente y «no sé → enséñame»
+
+**Ya hay:** memoria episódica en RAM y recuperación por coseno × recencia ×
+importancia (prototipo).
+
+**Qué falta:** persistencia local en JSON/JSONL, alias de apps, hechos enseñados,
+flujo «No lo sé. ¿Me lo enseñas?», borrado/olvido y registro auditable. Decisiones
+abiertas en [DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
 sesión y poder borrarlo con confirmación.
 
 ## ⬜ Lo que tenemos pensado hacer
 
-### Fase 1 · Núcleo probabilístico
+### Fase 1 · Núcleo probabilístico (prototipo hecho; falta consolidar)
 
-- `src/features.blood`: vector hash de features de texto.
-- `src/classifier.blood`: Naive Bayes online, plantillas y softmax.
-- `src/router.blood`: router de especialistas y decisión por puntuación.
-- Tests con frases reales del usuario y frases desconocidas.
+- [x] `src/features.blood`: vector hash de features de texto.
+- [x] `src/classifier.blood`: Naive Bayes online, plantillas y softmax.
+- [x] `src/router.blood`: router de especialistas y decisión por puntuación.
+- [x] `src/reflection.blood`, `src/memoria.blood`, `src/nucleo.blood`: turno integrado.
+- [ ] Umbrales calibrados, semilla desde plantillas, crisis, persistencia y voz.
 
 ### Fase 2 · Memoria, conocimiento y conversación
 

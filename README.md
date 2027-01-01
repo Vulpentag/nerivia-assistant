@@ -43,12 +43,12 @@ borrar.
 </p>
 
 <p align="center">
-  <img src="assets/svg/progress.svg" alt="Progreso del proyecto Nerivia: fase 0 completada, prototipo de voz en curso, aprendizaje y memoria en diseño" width="100%">
+  <img src="assets/svg/progress.svg" alt="Progreso del proyecto Nerivia (instantánea anterior; la tabla vigente está en docs/PROGRESO.md)" width="100%">
 </p>
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz:** wake y TTS probados en vivo; faltan negativas reales y capturar la orden. | **Núcleo probabilístico, memoria, conocimiento, acciones seguras y servicio.** |
+| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA y memoria en RAM). | **Persistencia, conocimiento enseñado, acciones seguras y servicio.** |
 
 **Hoy, con honestidad:**
 
@@ -57,8 +57,10 @@ borrar.
   real. «Neri» a secas nunca despierta.
 - 🧩 **Núcleo en Blood:** intenciones, respuestas, wake y voz. `blood
   check` y `blood test` en verde.
-- 🧠 **Aprendizaje y memoria:** diseñados, con boceto en Python; todavía
-  no integrados al núcleo (ver [Filosofía](#-filosofía)).
+- 🧠 **Prototipo de núcleo en Blood:** features con hash, Naive Bayes online,
+  router de especialistas, charla reflexiva y memoria episódica en RAM. Es
+  verde y honesto: faltan persistencia, pesos aprendidos e integración con
+  voz (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
 - 🎛️ **Experimento gestual:** documentado y aislado, apagado por defecto.
 
 La guía de avance para continuar el proyecto está en
@@ -87,6 +89,7 @@ blood run -- parse "Oye Neri, abre la calculadora"
 blood run -- wake "Oye Neri"    # -> wake: oye neri / respuesta: ¿Sí? Dime.
 blood run -- wake "Oye nada"    # -> sin wake
 blood run -- say abrir_ok Firefox   # -> Hecho, abro Firefox.
+blood run -- nucleo "Abre Firefox, por favor"   # -> probabilidades y respuesta
 ```
 
 ## Hablar con Nerivia
@@ -150,13 +153,15 @@ valoras y de tus hábitos. **No es una persona, ni un modelo de lenguaje, ni
 una terapeuta.** Si no sabe, lo dice y pregunta. Filosofía completa en
 [docs/FILOSOFIA.md](docs/FILOSOFIA.md).
 
-### Aprendizaje y memoria (en diseño)
+### Aprendizaje y memoria (prototipo)
 
 Sus ideas: el **mono con editor** (proponer, seleccionar, recordar),
 **ELIZA** (reflejar sin fingir comprensión), Turing y la habitación china.
-El diseño completo —memoria local, hechos enseñados y «no sé → enséñame»—
-está en [docs/DISENO.md](docs/DISENO.md); hoy es boceto en Python, no
-núcleo integrado.
+Hoy hay un **prototipo verde en Blood**: features, Naive Bayes online, router
+de especialistas, charla reflexiva y memoria episódica en RAM, documentado en
+[docs/NUCLEO.md](docs/NUCLEO.md). El diseño completo —persistencia local,
+hechos enseñados, pesos que aprenden y «no sé → enséñame»— está en
+[docs/DISENO.md](docs/DISENO.md); el boceto Python sigue como referencia.
 
 <p align="center">
   <img src="assets/svg/mono-editor.svg" alt="El mono con editor: proponer, seleccionar y recordar" width="100%">
@@ -238,6 +243,7 @@ blood run -- opencode "explica este error de compilación"
 | Documento | Contenido |
 |---|---|
 | [docs/PROGRESO.md](docs/PROGRESO.md) | **Empieza aquí:** hecho, en curso, pendiente y cómo seguir. |
+| [docs/NUCLEO.md](docs/NUCLEO.md) | Prototipo de núcleo en Blood: qué hace, cómo se usa y qué le falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
 | [docs/FILOSOFIA.md](docs/FILOSOFIA.md) | Principios: mono con editor, ELIZA, honestidad, «no sé». |
@@ -253,7 +259,8 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Prototipo de voz** — wake en dos etapas, Whisper, Piper y prueba en vivo.
 - [ ] **Calibrar el wake** — negativas reales y «Hola/Hey Neri» con voz real.
 - [ ] **Capturar la orden** tras el wake y actuar con una lista cerrada de acciones.
-- [ ] **Núcleo probabilístico y memoria** — «no sé → enséñame», hechos enseñados.
+- [x] **Prototipo de núcleo** — features, Naive Bayes, router, ELIZA y memoria en RAM (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
+- [ ] **Memoria persistente y conocimiento** — «no sé → enséñame», hechos enseñados.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

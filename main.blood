@@ -205,6 +205,21 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
             }
             .None => std.sys.Stdio.write_out("sin coincidencia\n")?,
         }
+    } else if cmd == "nucleo" {
+        let text = join_from(args, 1)
+        let n = nerivia.nucleo.Nucleo.new()
+        let t = n.respond(text, 1_700_000_000)
+        std.sys.Stdio.write_out("texto: ${t.normalized}\n")?
+        std.sys.Stdio.write_out("plantilla: ${t.template}\n")?
+        std.sys.Stdio.write_out("intencion NB: ${t.intent} (${t.intent_confidence})\n")?
+        for par in t.nb_probs.view_of() {
+            std.sys.Stdio.write_out("  P(${par.0}) = ${par.1}\n")?
+        }
+        std.sys.Stdio.write_out("experto: ${t.expert} (${t.expert_confidence})\n")?
+        for par in t.expert_probs.view_of() {
+            std.sys.Stdio.write_out("  P(${par.0}) = ${par.1}\n")?
+        }
+        std.sys.Stdio.write_out("respuesta: ${t.response}\n")?
     } else if cmd == "config" {
         let sub = args.get_cloned(1) ?? ""
         if sub == "get" {

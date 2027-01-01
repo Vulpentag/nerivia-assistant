@@ -1,0 +1,136 @@
+// Memoria episodica del nucleo (prototipo en memoria RAM).
+//
+// Cada episodio guarda hora, tipo, texto e importancia. La recuperacion usa
+// relevancia = coseno(vec(frase), vec(episodio)) * exp(-dt / tau) * importancia.
+// Todavia no persiste a disco: eso es la siguiente etapa (docs/NUCLEO.md).
+namespace nerivia.memoria
+
+pub struct Episode {
+    pub id: u64
+    pub ts: i64
+    pub kind: str
+    pub text: str
+    pub importance: f64
+}
+
+pub struct Memory {
+    pub episodes: Vec<Episode>
+    pub next_id: u64
+    /// Constante de decaimiento en segundos (14 dias por defecto).
+    pub tau: f64
+}
+
+pub fn Memory.new() -> Memory {
+    Memory {
+        episodes: Vec.new<Episode>(),
+        next_id: 1,
+        tau: 14.0 * 86400.0,
+    }
+}
+
+pub fn Memory.add(mut m: Memory, ts: i64, kind: str, text: str, importance: f64) -> u64 {
+    let id = m.next_id
+    let imp = std.f64.max(importance, 0.1)
+    m.episodes.push(Episode {
+        id,
+        ts,
+        kind: kind.clone(),
+        text: text.clone(),
+        importance: imp,
+    })
+    m.next_id += 1
+    id
+}
+
+/// Relevancia entre una frase y un episodio en el instante `now` (segundos).
+/// Si el episodio es del futuro, el decaimiento no lo favorece (dt se limita a 0).
+pub fn relevance(query: str, ep: Episode, now: i64, tau: f64) -> f64 {
+    let dt = (now - ep.ts).to_f64()
+    let age = if dt < 0.0 { 0.0 } else { dt }
+    let decay = std.f64.exp(-age / tau)
+    nerivia.features.cosine(nerivia.features.vector(query), nerivia.features.vector(ep.text)) * decay * ep.importance
+}
+
+pub struct Hit {
+    pub id: u64
+    pub score: f64
+    pub text: str
+    pub kind: str
+}
+
+/// Devuelve los `k` episodios con mayor relevancia por encima de `min_score`.
+/// Seleccion directa (sin ordenar todo) para mantener el prototipo simple.
+pub fn retrieve(m: Memory, query: str, now: i64, k: u64, min_score: f64) -> Vec<Hit> {
+    let n = m.episodes.len()
+    let used = Vec.filled<bool>(n, false)
+    let out = Vec.new<Hit>()
+    let mut_k = k
+    while mut_k > 0 && out.len() < n {
+        let best_i: u64 = u64.MAX
+        let best_score = min_score
+        for i in 0..n {
+            if used.get_cloned(i) ?? true {
+                continue
+            }
+            let ep = m.episodes.get_cloned(i) ?? Episode { id: 0, ts: 0, kind: "", text: "", importance: 0.0 }
+            let s = relevance(query, ep, now, m.tau)
+            if s > best_score {
+                best_score = s
+                best_i = i
+            }
+        }
+        if best_i == u64.MAX {
+            break
+        }
+        used[best_i] = true
+        let ep = m.episodes.get_cloned(best_i) ?? Episode { id: 0, ts: 0, kind: "", text: "", importance: 0.0 }
+        out.push(Hit { id: ep.id, score: best_score, text: ep.text, kind: ep.kind })
+        mut_k -= 1
+    }
+    out
+}
+
+pub fn Memory.retrieve(m: Memory, query: str, now: i64, k: u64, min_score: f64) -> Vec<Hit> {
+    retrieve(m, query, now, k, min_score)
+}
+
+test "recupera el episodio mas parecido y reciente" {
+    let m = Memory.new()
+    let t0: i64 = 1_000_000
+    let dia: i64 = 86400
+    m.add(t0, "action", "abre firefox", 1.0)
+    m.add(t0 + dia, "chat", "me siento cansado", 1.0)
+    m.add(t0 + 2 * dia, "action", "abre la calculadora", 1.0)
+    let hits = m.retrieve("que abrimos con firefox", t0 + 3 * dia, 3, 0.05)
+    assert hits.len() > 0
+    assert (hits.get_cloned(0) ?? Hit { id: 0, score: 0.0, text: "", kind: "" }).text == "abre firefox"
+}
+
+test "el olvido por decaimiento reduce la relevancia con los dias" {
+    let m = Memory.new()
+    let t0: i64 = 1_000_000
+    let ep = Episode { id: 1, ts: t0, kind: "action", text: "abre firefox", importance: 1.0 }
+    let hoy = relevance("abre firefox", ep, t0, m.tau)
+    let mes = relevance("abre firefox", ep, t0 + 30 * 86400, m.tau)
+    assert hoy > 0.99
+    assert mes < hoy
+    assert mes > 0.0 && mes < 0.2
+}
+
+test "la importancia sube la relevancia y el umbral filtra" {
+    let m = Memory.new()
+    let t0: i64 = 1_000_000
+    m.add(t0, "action", "proyecto blood", 1.0)
+    m.add(t0, "action", "proyecto blood", 3.0)
+    let hits = m.retrieve("proyecto blood", t0, 2, 0.5)
+    assert hits.len() == 2
+    let primero = hits.get_cloned(0) ?? Hit { id: 0, score: 0.0, text: "", kind: "" }
+    let segundo = hits.get_cloned(1) ?? Hit { id: 0, score: 0.0, text: "", kind: "" }
+    assert primero.score >= segundo.score
+    assert m.retrieve("algo nada que ver", t0, 2, 0.5).len() == 0
+}
+
+test "sin episodios no hay resultados" {
+    let m = Memory.new()
+    assert m.retrieve("hola", 1, 3, 0.0).len() == 0
+}
