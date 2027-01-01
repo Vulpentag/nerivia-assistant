@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 98/98; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 103/103; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -165,6 +165,7 @@ recordar y adaptar, no para alucinar.
 | Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/crisis.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; crisis portada; memoria RAM + JSONL en CLI |
 | Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; faltan perfil y olvido |
 | Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 3 pruebas; solo hechos, sin corrección/borrado |
+| Perfil y alias | `src/profile.blood` + CLI `nerivia perfil`; `profile.json` permisos 600, flujo «¿Qué aplicación es?» en el chat; ver [PERFIL.md](PERFIL.md) | Prototipo verde; 2 pruebas; sin lanzador real de apps |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
 | Licencia | `LICENSE` MIT | Hecho |
@@ -755,8 +756,10 @@ relevancia(frase, episodio) = coseno(vec(frase), vec(episodio))
 
 - **SQLite como índice reconstruible** si el JSONL deja de bastar para
   velocidad; siempre se podrá borrar y reconstruir desde `memoria.jsonl`.
-- Perfil (`profile.json`) y conocimiento enseñado (`knowledge.jsonl`) con el
-  mismo modelo de permisos y correcciones por append.
+- Perfil (`profile.json`) con alias de apps ya existe ([PERFIL.md](PERFIL.md));
+  faltan preferencias, sesiones y borrado total. El conocimiento enseñado
+  (`knowledge.jsonl`) usa el mismo modelo de permisos; la corrección por append
+  aún está pendiente.
 
 ### 7.7 Charla reflexiva (`src/reflection.blood`)
 

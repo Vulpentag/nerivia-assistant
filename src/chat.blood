@@ -25,6 +25,7 @@ pub struct Reply {
 pub struct Session {
     pub nucleo: nerivia.nucleo.Nucleo
     pub knowledge: Option<nerivia.knowledge.Store>
+    pub profile: Option<nerivia.profile.Store>
     pub history: Vec<Message>
     pub next_ts: i64
     pub pending_question: str
@@ -36,6 +37,7 @@ pub fn Session.new() -> Session {
     Session {
         nucleo: nerivia.nucleo.Nucleo.new(),
         knowledge: .None,
+        profile: .None,
         history: Vec.new<Message>(),
         next_ts: 1_700_000_000,
         pending_question: "",
@@ -53,6 +55,11 @@ pub fn Session.connect(mut s: Session, store: nerivia.memoria_disco.Store) needs
 /// «no se -> ensename».
 pub fn Session.connect_knowledge(mut s: Session, store: nerivia.knowledge.Store) {
     s.knowledge = .Some(store.clone())
+}
+
+/// Conecta el perfil local (`profile.json`) para resolver alias de apps.
+pub fn Session.connect_profile(mut s: Session, store: nerivia.profile.Store) {
+    s.profile = .Some(store.clone())
 }
 
 fn is_cancel(text: str) -> bool {
@@ -76,6 +83,66 @@ fn is_smalltalk(text: str) -> bool {
 fn is_generic_chat(text: str) -> bool {
     let r = nerivia.reflection.respond(text, 0)
     r == "Cuéntame más." || r == "¿Qué más piensas sobre eso?" || r == "Entiendo. ¿Y entonces?"
+}
+
+/// Extrae el nombre que sigue a un verbo de apertura: "abre el visual" ->
+/// "visual". Devuelve "" si la frase no parece una orden de abrir app.
+fn extract_app_phrase(text: str) -> str {
+    let words = Vec.new<str>()
+    for w in nerivia.intents.normalize(text).split(" ") {
+        if w.len() > 0 {
+            words.push(w.clone())
+        }
+    }
+    let n = words.len()
+    if n == 0 {
+        return ""
+    }
+    let start: u64 = 0
+    let w0 = words.get_cloned(0) ?? ""
+    let w1 = if n > 1 { words.get_cloned(1) ?? "" } else { "" }
+    let has_wake = (w0 == "oye" || w0 == "hola" || w0 == "hey") && w1 == "neri"
+    if has_wake {
+        start = 2
+    }
+    if start >= n {
+        return ""
+    }
+    let verb = words.get_cloned(start) ?? ""
+    if verb != "abre" && verb != "abrir" && verb != "lanza" && verb != "lanzar" && verb != "inicia" && verb != "iniciar" && verb != "ejecuta" && verb != "ejecutar" && verb != "arranca" && verb != "arrancar" {
+        return ""
+    }
+    start += 1
+    loop {
+        if start >= n {
+            break
+        }
+        let w = words.get_cloned(start) ?? ""
+        if w == "el" || w == "la" || w == "los" || w == "las" || w == "un" || w == "una" || w == "mi" || w == "mis" || w == "aplicacion" || w == "app" || w == "programa" {
+            start += 1
+        } else {
+            break
+        }
+    }
+    let mut_end = n
+    while mut_end > start {
+        let last = words.get_cloned(mut_end - 1) ?? ""
+        if last == "por" || last == "favor" {
+            mut_end -= 1
+        } else {
+            break
+        }
+    }
+    if mut_end <= start {
+        return ""
+    }
+    let parts = Vec.new<str>()
+    let i = start
+    while i < mut_end {
+        parts.push(words.get_cloned(i) ?? "")
+        i += 1
+    }
+    std.text.join(parts, " ")
 }
 
 fn now_iso() -> str needs { std.sys.Process } {
@@ -136,7 +203,8 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
     // Si estabamos esperando una respuesta a «¿Me lo enseñas?», la tomamos
     // como el hecho a guardar (salvo cancelacion explicita). No pasa por el
     // nucleo para no confundir la respuesta con una orden.
-    if s.pending_kind == "hecho" {
+    if s.pending_kind == "hecho" || s.pending_kind == "alias" {
+        let kind = s.pending_kind.clone()
         let question = s.pending_question.clone()
         let crisis_now = s.nucleo.crisis.check(clean).is_some()
         s.pending_kind = ""
@@ -147,6 +215,38 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
         } else if is_cancel(clean) {
             return Reply {
                 text: "Vale, no lo guardare.",
+                expert: "sistema",
+                intent: "",
+                is_command: true,
+            }
+        } else if kind == "alias" {
+            if s.profile is .Some(pstore) {
+                let res = pstore.set_alias(now_iso(), question, clean)
+                match res {
+                    .Ok(key) => {
+                        let app = nerivia.intents.normalize(clean)
+                        let response = "Vale, lo recordare. Abriendo ${app}."
+                        record(mut s, "tu", clean, "")
+                        record(mut s, "nerivia", response.clone(), "perfil")
+                        return Reply {
+                            text: response,
+                            expert: "perfil",
+                            intent: "alias",
+                            is_command: false,
+                        }
+                    }
+                    .Err(e) => {
+                        return Reply {
+                            text: "No pude guardar el alias: ${e}",
+                            expert: "sistema",
+                            intent: "",
+                            is_command: true,
+                        }
+                    }
+                }
+            }
+            return Reply {
+                text: "No tengo perfil conectado.",
                 expert: "sistema",
                 intent: "",
                 is_command: true,
@@ -204,6 +304,26 @@ pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.
                 turno.expert = "desconocido"
                 s.pending_question = clean.clone()
                 s.pending_kind = "hecho"
+            }
+        }
+    }
+    // Alias de aplicaciones: si la orden no trae una app conocida, se busca
+    // el alias en `profile.json`; si no existe, se pregunta y se aprende en el
+    // turno siguiente. La red de crisis ya fue descartada arriba.
+    if turno.expert != "crisis" && s.profile is .Some(pstore) {
+        if turno.expert == "orden" && turno.response == "Creo que quieres darme una orden, pero no reconozco la aplicacion." {
+            let phrase = extract_app_phrase(clean)
+            if phrase.len() > 0 {
+                if pstore.find(phrase) is .Some(a) {
+                    turno.response = "Vale, abriendo ${a.app}."
+                    turno.slot = a.app.clone()
+                    turno.needs_confirmation = false
+                } else {
+                    turno.response = "No conozco \"${phrase}\". ¿Que aplicacion es?"
+                    turno.needs_confirmation = false
+                    s.pending_question = phrase.clone()
+                    s.pending_kind = "alias"
+                }
             }
         }
     }
@@ -446,6 +566,88 @@ test "crisis durante una ensenanza pendiente no guarda el hecho" {
         assert r.text.contains("*4141")
         assert s.pending_kind == ""
         assert know.load().len() == 0
+        tmp.close()?
+    }
+}
+
+test "alias de app: pregunta, aprende y resuelve en el mismo chat" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let prof = nerivia.profile.Store.at("${tmp.path()}/profile.json")
+        assert prof.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_profile(prof)
+        let r1 = s.send("Abre el visual")
+        assert r1.expert == "orden"
+        assert r1.text == "No conozco \"visual\". ¿Que aplicacion es?"
+        assert s.pending_kind == "alias"
+        let r2 = s.send("Firefox")
+        assert r2.expert == "perfil"
+        assert r2.text == "Vale, lo recordare. Abriendo firefox."
+        assert s.pending_kind == ""
+        let r3 = s.send("Abre el visual")
+        assert r3.text == "Vale, abriendo firefox."
+        assert r3.expert == "orden"
+        let r4 = s.send("Oye Neri, abre el visual, por favor")
+        assert r4.text == "Vale, abriendo firefox."
+        tmp.close()?
+    }
+}
+
+test "alias guardado sobrevive a un reinicio" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let prof = nerivia.profile.Store.at("${tmp.path()}/profile.json")
+        assert prof.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_profile(prof)
+        let _ = s.send("Abre el visual")
+        let _ = s.send("calculadora")
+        let s2 = Session.new()
+        s2.connect(mem)
+        s2.connect_profile(prof)
+        let r = s2.send("Abre el visual")
+        assert r.text == "Vale, abriendo calculadora."
+        tmp.close()?
+    }
+}
+
+test "cancelar alias no guarda y crisis durante alias tiene prioridad" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let mem = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert mem.ensure().is_ok()
+        let prof = nerivia.profile.Store.at("${tmp.path()}/profile.json")
+        assert prof.ensure().is_ok()
+        let s = Session.new()
+        s.connect(mem)
+        s.connect_profile(prof)
+        let _ = s.send("Abre el visual")
+        let r = s.send("no lo se")
+        assert r.text == "Vale, no lo guardare."
+        assert s.pending_kind == ""
+        assert prof.load().aliases.len() == 0
+        let _ = s.send("Abre el visual")
+        let rc = s.send("Me quiero morir")
+        assert rc.expert == "crisis"
+        assert rc.text.contains("*4141")
+        assert s.pending_kind == ""
+        assert prof.load().aliases.len() == 0
         tmp.close()?
     }
 }

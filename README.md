@@ -48,7 +48,7 @@ borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL y conocimiento enseñado). | **Perfil, acciones seguras, servicio y CI.** |
+| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL, conocimiento enseñado y alias en `profile.json`). | **Acciones seguras, lanzador de apps, servicio y CI.** |
 
 **Hoy, con honestidad:**
 
@@ -69,8 +69,12 @@ borrar.
   cada turno normal salvo crisis (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
 - 📚 **Conocimiento enseñado (`knowledge.jsonl`):** cuando Nerivia no sabe una
   pregunta factual dice «No lo sé. ¿Me lo enseñas?» y guarda la respuesta con
-  permisos `600`; la recupera después en el chat. Sin alias, corrección ni
-  olvido todavía (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
+  permisos `600`; la recupera después en el chat. Sin corrección ni olvido
+  todavía (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
+- 👤 **Perfil y alias de apps (`profile.json`):** si pides abrir una app con un
+  nombre desconocido, pregunta «¿Qué aplicación es?», guarda el alias con
+  permisos `600` y lo resuelve en turnos posteriores. Aún no lanza apps reales
+  (ver [docs/PERFIL.md](docs/PERFIL.md)).
 - 💬 **Chat de terminal en Blood y maqueta gráfica:** `nerivia chat` mantiene
   historial, comandos locales, memoria JSONL y flujo de enseñanza;
   `prototipo/chat/index.html` valida la interfaz visual del chat sin red (ver
@@ -266,6 +270,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/NUCLEO.md](docs/NUCLEO.md) | Prototipo de núcleo en Blood: qué hace, cómo se usa y qué le falta. |
 | [docs/MEMORIA.md](docs/MEMORIA.md) | Memoria JSONL append-only: formato, permisos 600, comandos y límites. |
 | [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md) | Conocimiento enseñado («no sé → enséñame»): formato, permisos 600, comandos y límites. |
+| [docs/PERFIL.md](docs/PERFIL.md) | Perfil local y alias de aplicaciones: `profile.json`, flujo en el chat y límites. |
 | [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
@@ -287,7 +292,8 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Chat y maqueta de interfaz** — sesión de chat en Blood y prototipo visual local ([docs/CHAT-UI.md](docs/CHAT-UI.md)).
 - [x] **Memoria conectada al núcleo** — carga de recuerdos y guardado de episodios en `memoria.jsonl` salvo crisis.
 - [x] **«No sé → enséñame»** — `knowledge.jsonl` con permisos `600`, flujo en el chat y recuperación entre procesos (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
-- [ ] **Perfil y olvido** — `profile.json`, alias de apps, corrección/borrado de conocimiento y olvido por antigüedad.
+- [x] **Perfil y alias de apps** — `profile.json` con permisos `600`, flujo «¿Qué aplicación es?» y resolución de alias (ver [docs/PERFIL.md](docs/PERFIL.md)).
+- [ ] **Olvido y corrección** — corrección/borrado de conocimiento, borrado total y olvido por antigüedad.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

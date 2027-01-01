@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|ruta\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -353,6 +353,47 @@ fn run_conocimiento(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.s
     }
 }
 
+
+fn run_perfil(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let sub = args.get_cloned(1) ?? ""
+    let store = nerivia.profile.Store.default_store()
+    if sub == "ruta" {
+        std.sys.Stdio.write_out("${store.path}\n")?
+        return
+    }
+    let ensured = store.ensure()
+    if ensured.is_err() {
+        let msg = match ensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("error: ${msg}")
+        return
+    }
+    if sub == "mostrar" {
+        let prof = store.load()
+        std.sys.Stdio.write_out("${std.json.encode(prof)}\n")?
+        std.sys.Stdio.write_out("${prof.aliases.len()} alias\n")?
+    } else if sub == "alias" {
+        let alias = args.get_cloned(2) ?? ""
+        let app = join_from(args, 3)
+        let res = store.set_alias(now_iso(), alias, app)
+        match res {
+            .Ok(key) => std.sys.Stdio.write_out("alias guardado: ${key} -> ${nerivia.intents.normalize(app)}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else if sub == "borrar" {
+        let alias = args.get_cloned(2) ?? ""
+        let res = store.remove_alias(alias)
+        match res {
+            .Ok(_) => std.sys.Stdio.write_out("alias borrado: ${nerivia.intents.normalize(alias)}\n")?,
+            .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+        }
+    } else {
+        std.sys.Stdio.eprintln("uso: nerivia perfil mostrar|alias <alias> <app>|borrar <alias>|ruta")
+    }
+}
+
 fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     let s = nerivia.chat.Session.new()
     let store = open_memory_store()
@@ -375,6 +416,16 @@ fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Proce
         std.sys.Stdio.eprintln("aviso: conocimiento no disponible: ${msg}")
     }
     s.connect_knowledge(kstore)
+    let prof = nerivia.profile.Store.default_store()
+    let pensured = prof.ensure()
+    if pensured.is_err() {
+        let msg = match pensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("aviso: perfil no disponible: ${msg}")
+    }
+    s.connect_profile(prof)
     std.sys.Stdio.write_out("${nerivia.chat.WELCOME}\n")?
     let phrase = join_from(args, 1)
     if phrase.len() > 0 {
@@ -459,6 +510,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         run_memoria(args)?
     } else if cmd == "conocimiento" {
         run_conocimiento(args)?
+    } else if cmd == "perfil" {
+        run_perfil(args)?
     } else if cmd == "config" {
         let sub = args.get_cloned(1) ?? ""
         if sub == "get" {

@@ -89,9 +89,9 @@ desconocido devuelven error sin escribir nada.
 
 ## Límites actuales
 
-- No existe aún perfil (`profile.json`). El conocimiento enseñado de hechos
-  vive en un archivo aparte, `knowledge.jsonl`, documentado en
-  [CONOCIMIENTO.md](CONOCIMIENTO.md).
+- El perfil (`profile.json`) y los alias de apps viven en un archivo aparte,
+  documentado en [PERFIL.md](PERFIL.md); el conocimiento enseñado de hechos
+  vive en `knowledge.jsonl` ([CONOCIMIENTO.md](CONOCIMIENTO.md)).
 - No hay olvido por límite de episodios o antigüedad ni compactación del
   JSONL; el borrado es lógico (tombstone) y el historial permanece.
 - La recuperación desde disco es por subcadena/palabras, no semántica como en
@@ -113,5 +113,6 @@ sobrescritura, corrección de campo, borrado lógico, rechazo de `write_mode`
 inválido y búsqueda normalizada. `src/nucleo.blood` y `src/chat.blood` añaden
 pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
-sesión. `blood test` ejecuta todo junto (**98 pruebas**), incluyendo
-`src/knowledge.blood` y el flujo de enseñanza en `src/chat.blood`.
+sesión. `blood test` ejecuta todo junto (**103 pruebas**), incluyendo
+`src/knowledge.blood`, `src/profile.blood` y los flujos de enseñanza y alias en
+`src/chat.blood`.

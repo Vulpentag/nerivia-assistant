@@ -54,7 +54,7 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | **Total en módulos del núcleo** | | **53** |
 
 Con las pruebas que ya existían y las de memoria persistente, `blood test`
-suma **98 pruebas** en verde
+suma **103 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -131,8 +131,9 @@ línea con `Nucleo.corregir` sigue viviendo solo en RAM.
 - **Conocimiento enseñado**: ya existe `knowledge.jsonl` y el flujo «no sé →
   enséñame» para hechos en el chat de terminal (ver
   [CONOCIMIENTO.md](CONOCIMIENTO.md)); `nerivia nucleo` todavía no consulta
-  conocimiento enseñado. Faltan alias de apps, enseñanza de órdenes seguras,
-  corrección y olvido.
+  conocimiento enseñado. Los alias de apps viven en `profile.json`
+  ([PERFIL.md](PERFIL.md)) y el chat los resuelve; faltan enseñanza de órdenes
+  seguras, lanzador real de apps, corrección y olvido.
 - **Chat gráfico**: la maqueta HTML sigue sin hablar con el núcleo Blood; el
   chat persistente es el de terminal (`nerivia chat`).
 
@@ -141,9 +142,8 @@ línea con `Nucleo.corregir` sigue viviendo solo en RAM.
 1. Ampliar la semilla con frases reales y balancear clases; calibrar
    `CONF_MIN`/`MARGIN_MIN` con un corpus pequeño y un flujo de confirmación
    que espere respuesta antes de actuar.
-2. Añadir perfil (`profile.json`), alias de apps, corrección/olvido de
-   conocimiento, olvido por antigüedad y búsqueda semántica sobre el JSONL (o
-   índice reconstruible).
+2. Añadir corrección/olvido de conocimiento, borrado total, olvido por
+   antigüedad y búsqueda semántica sobre el JSONL (o índice reconstruible).
 3. Conectar `nucleo.respond` al helper de voz y medir latencia real,
    manteniendo la red de crisis antes que cualquier otro experto.
 

@@ -7,16 +7,17 @@
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
-(98 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
+(103 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
 `classifier.blood`, `router.blood`, `reflection.blood`, `memoria.blood`,
 `crisis.blood`,
 `nucleo.blood`; ver `docs/NUCLEO.md`), memoria JSONL persistente
 (`src/memoria_disco.blood`; ver `docs/MEMORIA.md`) conectada al núcleo y al chat
 de CLI (carga recuerdos y guarda episodios salvo crisis), conocimiento enseñado
 (`src/knowledge.blood`; ver `docs/CONOCIMIENTO.md`) con flujo «no sé → enséñame»
-en el chat, red de crisis portada (`src/crisis.blood`), CLI con `parse`,
-`nucleo`, `chat`, `memoria`, `conocimiento`, `say`, `wake`, `config`, `mic`,
-`run` y `diagnose`, prototipo Python
+en el chat, perfil y alias de apps (`src/profile.blood`; `profile.json`,
+`docs/PERFIL.md`), red de crisis portada (`src/crisis.blood`), CLI con `parse`,
+`nucleo`, `chat`, `memoria`, `conocimiento`, `perfil`, `say`, `wake`, `config`,
+`mic`, `run` y `diagnose`, prototipo Python
 `prototipo/nerivia_mono.py`, grabador `tools/record_voice.py`, helper
 `tools/nerivia_voice.py` con sus pruebas y documentación.
 En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara
@@ -80,8 +81,9 @@ flowchart LR
 1. Probar negativas de wake con voz real (silencio, ruido, música) y el dictado
    posterior al wake; el micrófono interno del portátil no funciona, usar
    audífonos con micrófono o entrada externa.
-2. Perfil, alias, corrección/olvido y enseñanza de órdenes seguras (el flujo
-   básico «no sé → enséñame» con hechos ya existe).
+2. Corrección/olvido de conocimiento, borrado total, enseñanza de órdenes
+   seguras y lanzador real de apps (el flujo básico «no sé → enséñame» y los
+   alias ya existen).
 3. Clasificador, Thompson y hábitos, con tests.
 4. Voz y acciones.
 

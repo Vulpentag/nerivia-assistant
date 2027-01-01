@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 57 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 58 %
 >
 > El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
@@ -30,7 +30,7 @@ visual del avance; no es una métrica exacta.
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 55 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado `knowledge.jsonl` con flujo «no sé → enséñame»; faltan perfil, alias, corrección/borrado de conocimiento y olvido. |
+| **Memoria y conocimiento** | 60 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado `knowledge.jsonl` con flujo «no sé → enséñame» y alias de apps en `profile.json`; faltan corrección/borrado de conocimiento y olvido. |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -44,7 +44,7 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **98 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      **103 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
       reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
       CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
@@ -75,8 +75,14 @@ visual del avance; no es una métrica exacta.
       `nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta`.
       Documentado en [MEMORIA.md](MEMORIA.md). Conectada al núcleo y al chat de
       CLI: carga registros vigentes y guarda cada turno normal (los de crisis no).
+- [x] **Perfil y alias de apps:** `src/profile.blood` con `profile.json`
+      (modo 600), validación, alias normalizados, confirmaciones y CLI
+      `nerivia perfil mostrar|alias|borrar|ruta`. El chat pregunta «¿Que
+      aplicacion es?», guarda el alias y lo resuelve en el mismo chat o en otro
+      proceso; crisis y cancelación no guardan nada. Documentado en
+      [PERFIL.md](PERFIL.md). Sin lanzador real de apps todavía.
 - [x] **CLI de Blood:** `parse`, `say`, `wake`, `nucleo`, `chat`, `memoria`,
-      `conocimiento`, `mic`, `run` y `diagnose` en `main.blood`.
+      `conocimiento`, `perfil`, `mic`, `run` y `diagnose` en `main.blood`.
 - [x] **Instalador local sin `sudo`:** `scripts/setup-tools.sh` instala Blood, `uv`,
       Python 3.12, dependencias fijadas y modelos en `~/.local/share/nerivia/`.
 - [x] **Helper de voz:** `tools/nerivia_voice.py` captura con `pw-record`, descarta la
@@ -153,10 +159,9 @@ importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
 append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
 y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** perfil (`profile.json`), alias de apps, enseñanza de órdenes
-seguras, corrección/borrado de conocimiento, olvido por antigüedad, búsqueda
-semántica sobre disco y registro auditable. Decisiones abiertas en
-[DISENO.md](DISENO.md) (§19–§20).
+**Qué falta:** enseñanza de órdenes seguras, corrección/borrado de conocimiento,
+olvido por antigüedad, borrado total, búsqueda semántica sobre disco y registro
+auditable. Decisiones abiertas en [DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra
 sesión y poder borrarlo con confirmación.
@@ -172,7 +177,8 @@ sesión y poder borrarlo con confirmación.
 - [x] Red de seguridad de crisis portada a Blood (`src/crisis.blood`).
 - [x] Memoria JSONL conectada al núcleo y al chat de CLI.
 - [x] Conocimiento enseñado con flujo «no sé → enséñame».
-- [ ] Umbrales calibrados con corpus real, perfil, olvido y voz.
+- [x] Perfil local y alias de apps en `profile.json`.
+- [ ] Umbrales calibrados con corpus real, olvido y voz.
 
 ### Fase 2 · Memoria, conocimiento y conversación
 

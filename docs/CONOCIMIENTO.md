@@ -3,8 +3,9 @@
 > **Estado:** prototipo funcional en Blood con pruebas. Guarda hechos
 > pregunta → respuesta enseñados por el usuario en `knowledge.jsonl` con
 > permisos `600`. El chat de terminal ya ejecuta el flujo «no sé → enséñame»;
-> la corrección, el borrado y la enseñanza de alias u órdenes todavía no
-> existen. La maqueta HTML no está conectada.
+> la corrección, el borrado y la enseñanza de órdenes todavía no existen. Los
+> alias de apps viven en `profile.json` ([PERFIL.md](PERFIL.md)). La maqueta
+> HTML no está conectada.
 
 `knowledge.jsonl` es la memoria de conocimiento general de Nerivia: hechos que
 el usuario le enseñó cuando ella dijo que no sabía. No es un LLM ni una base de
@@ -95,12 +96,12 @@ rechazo de preguntas lejanas, permisos `600`, esquema y no duplicación.
 `src/chat.blood` cubre el flujo completo, la pregunta factual que cae en charla,
 las preguntas sociales, la cancelación, la prioridad de crisis durante una
 enseñanza pendiente y la recuperación del hecho. `blood test` ejecuta todo
-junto (**98 pruebas**).
+junto (**103 pruebas**).
 
 ## Límites actuales
 
-- Solo se enseñan **hechos** pregunta → respuesta; no alias de apps ni ejemplos
-  de órdenes.
+- Solo se enseñan **hechos** pregunta → respuesta; los alias de apps se
+  guardan aparte en `profile.json` y los ejemplos de órdenes aún no existen.
 - No hay corrección, borrado ni historial append-only de cambios para
   conocimiento: si la misma pregunta ya existe con otra respuesta, se rechaza.
   Para cambiarla hoy hay que editar el archivo a mano.
