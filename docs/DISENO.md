@@ -155,7 +155,7 @@ recordar y adaptar, no para alucinar.
 | CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
 | Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 118/118; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
+| Calidad | `blood check` OK, `blood test` 120/120; `blood lint` con avisos conocidos (exports sin cablear y clones innecesarios) | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -163,7 +163,7 @@ recordar y adaptar, no para alucinar.
 | Documentación | `README.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
 | Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
 | Prototipo de núcleo | `src/features.blood`, `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`, `src/memoria.blood`, `src/crisis.blood`, `src/nucleo.blood` y CLI `nerivia nucleo`; ver [NUCLEO.md](NUCLEO.md) | Prototipo verde; crisis portada; memoria RAM + JSONL en CLI |
-| Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; perfil separado en `profile.json`; compactación y poda determinista por antigüedad/baja importancia con confirmación explícita |
+| Memoria persistente | `src/memoria_disco.blood` + CLI `nerivia memoria`; JSONL + esquema, permisos 600, correcciones/borrado append-only; conectada al núcleo y chat de CLI; ver [MEMORIA.md](MEMORIA.md) | Prototipo verde; conectada en CLI; perfil separado en `profile.json`; compactación, poda determinista por antigüedad/baja importancia y búsqueda en disco con respaldo por coseno (similitud lexical) |
 | Conocimiento enseñado | `src/knowledge.blood` + CLI `nerivia conocimiento`; `knowledge.jsonl` + esquema, permisos 600, flujo «no sé → enséñame» en el chat, corrección/borrado append-only desde CLI y borrado total confirmado; ver [CONOCIMIENTO.md](CONOCIMIENTO.md) | Prototipo verde; 4 pruebas; solo hechos |
 | Perfil y alias | `src/profile.blood` + CLI `nerivia perfil`; `profile.json` permisos 600, flujo «¿Qué aplicación es?» en el chat; ver [PERFIL.md](PERFIL.md) | Prototipo verde; 2 pruebas; sin lanzador real de apps |
 | Órdenes enseñadas | `src/orders.blood` + CLI `nerivia ordenes`; `orders.jsonl` permisos 600, «cuando te diga X, abre Y|continúa»; ver [ORDENES.md](ORDENES.md) | Prototipo verde; solo `abrir_app`/`continuar` |
@@ -211,8 +211,8 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 - Modo música y modo gestual (§6.5): solo diseño y experimento en rama aparte;
   no existe integración con el daemon.
 - Núcleo probabilístico completo: hay prototipo en Blood de `features`,
-  `classifier`, `router`, `memory` (RAM + JSONL en CLI), `reflection`, `crisis`
-  y `knowledge` para hechos enseñados ([NUCLEO.md](NUCLEO.md),
+  `classifier`, `router`, `memory` (RAM + JSONL en CLI con búsqueda por
+  similitud), `reflection`, `crisis`, `knowledge` para hechos enseñados ([NUCLEO.md](NUCLEO.md),
   [CONOCIMIENTO.md](CONOCIMIENTO.md)); faltan `learner`, `style`, `dialogue`,
   perfil, olvido y calibración.
 - Lanzador conectado a voz y entradas `.desktop`, puente con `opencode run` y

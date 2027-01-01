@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="Progreso de Nerivia: Fase 0 · Base, herramientas y docs 100 %, Prototipo de voz 80 %, Núcleo probabilístico 50 %, Memoria y conocimiento 90 %, Voz + acciones seguras 40 %, Producto y publicación 35 %; promedio 66 %">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="Progreso de Nerivia: Fase 0 · Base, herramientas y docs 100 %, Prototipo de voz 80 %, Núcleo probabilístico 50 %, Memoria y conocimiento 95 %, Voz + acciones seguras 40 %, Producto y publicación 35 %; promedio 67 %">
 <rect width="1200" height="700" fill="#F7F3E8"/>
 <g font-family="Georgia, 'DejaVu Serif', serif" fill="#1F1D1B">
 <text x="70" y="92" font-size="46" font-weight="bold" letter-spacing="1">Progreso de Nerivia</text>
-<text x="70" y="128" font-size="19" fill="#6B6259">Avance por área · 1 de enero de 2027 · promedio simple 66 %</text>
+<text x="70" y="128" font-size="19" fill="#6B6259">Avance por área · 1 de enero de 2027 · promedio simple 67 %</text>
 </g>
 <line x1="70" y1="150" x2="1130" y2="150" stroke="#1F1D1B" stroke-width="2"/>
 <g font-family="'DejaVu Sans', Verdana, sans-serif" fill="#1F1D1B">
@@ -20,8 +20,8 @@
 <text x="1140" y="344" font-size="20" font-weight="bold" text-anchor="end">50 %</text>
 <text x="70" y="416" font-size="19" font-weight="bold">Memoria y conocimiento</text>
 <rect x="490" y="401" width="590" height="18" rx="3" fill="#E7DFCF"/>
-<rect x="490" y="401" width="531.0" height="18" rx="3" fill="#B5533C"/>
-<text x="1140" y="416" font-size="20" font-weight="bold" text-anchor="end">90 %</text>
+<rect x="490" y="401" width="560.5" height="18" rx="3" fill="#B5533C"/>
+<text x="1140" y="416" font-size="20" font-weight="bold" text-anchor="end">95 %</text>
 <text x="70" y="488" font-size="19" font-weight="bold">Voz + acciones seguras</text>
 <rect x="490" y="473" width="590" height="18" rx="3" fill="#E7DFCF"/>
 <rect x="490" y="473" width="236.0" height="18" rx="3" fill="#B5533C"/>

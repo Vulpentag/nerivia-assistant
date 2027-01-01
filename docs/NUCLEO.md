@@ -54,7 +54,7 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | **Total en módulos del núcleo** | | **53** |
 
 Con las pruebas que ya existían y las de memoria persistente, `blood test`
-suma **118 pruebas** en verde
+suma **120 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -111,8 +111,10 @@ línea con `Nucleo.corregir` sigue viviendo solo en RAM.
   poda por antigüedad; el decaimiento solo reduce la relevancia al consultar.
   La compactación de episodios es explícita por CLI. Las órdenes enseñadas
   (`orders.jsonl`, [ORDENES.md](ORDENES.md)) se cargan al conectar y se
-  resuelven por frase exacta normalizada. El lanzador con lista cerrada vive
-  en `src/launcher.blood` ([APPS.md](APPS.md)).
+  resuelven por frase exacta normalizada. La recuperación desde disco prueba
+  palabras útiles y, si no hay coincidencia, coseno del vector hash
+  ([MEMORIA.md](MEMORIA.md)). El lanzador con lista cerrada vive en
+  `src/launcher.blood` ([APPS.md](APPS.md)).
 - **Pesos del router fijos**: no se ajustan con recompensas del usuario.
   Tampoco hay todavía pesos aprendidos de respuestas (bandido/Thompson) en
   Blood; siguen en el boceto Python `prototipo/nerivia_mono.py`.

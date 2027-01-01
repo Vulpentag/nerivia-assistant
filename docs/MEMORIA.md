@@ -61,6 +61,7 @@ Ejemplo de corrección (línea nueva, no sobrescribe la anterior):
 ```sh
 blood run -- memoria listar
 blood run -- memoria buscar "firefox"
+blood run -- memoria buscar "firefoks"   # si no hay coincidencia exacta, prueba similitud
 blood run -- memoria hecho "navegador_preferido" "firefox"
 blood run -- memoria episodio "Abre Firefox, por favor" abrir_app firefox
 blood run -- memoria corregir hecho_001 --campo valor --valor librewolf
@@ -118,9 +119,13 @@ solo muestra el aviso.
   exige un comando explícito del usuario. Las correcciones y borrados
   individuales siguen siendo lógicos (tombstone) hasta usar
   `olvidar --confirmar` (borrado físico total).
-- La recuperación desde disco es por subcadena/palabras, no semántica como en
-  RAM; no hay todavía índice SQLite ni carga incremental en sesiones largas
-  (los recuerdos se cargan al conectar).
+- La búsqueda en disco (`nerivia memoria buscar`) intenta primero
+  subcadena/palabras normalizadas y, si no hay resultados, prueba similitud
+  coseno del vector hash (`SEMANTIC_MIN = 0.42`, hasta 5 resultados). El
+  núcleo también usa ese respaldo sobre sus notas usando solo palabras útiles
+  (sin stopwords). Es similitud lexical (palabras, bigramas y trigramas), no
+  comprensión semántica real; no hay todavía índice SQLite ni carga incremental
+  en sesiones largas (los recuerdos se cargan al conectar).
 - Las preguntas de memoria también se guardan como episodios; pueden aparecer
   en búsquedas posteriores si contienen la palabra buscada.
 - La validación en código cubre campos mínimos y reglas de escritura; la
@@ -139,5 +144,5 @@ pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
 sesión. `src/memoria_disco.blood` cubre la compactación de episodios, la
 conservación de hechos, permisos `600` e ids únicos tras compactar. `blood test`
-ejecuta todo junto (**118 pruebas**), incluyendo `src/knowledge.blood`,
+ejecuta todo junto (**120 pruebas**), incluyendo `src/knowledge.blood`,
 `src/profile.blood` y los flujos de enseñanza y alias en `src/chat.blood`.

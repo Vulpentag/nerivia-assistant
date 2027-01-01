@@ -147,6 +147,20 @@ fn find_note(notes: Vec<nerivia.memoria_disco.Registro>, query: str) -> Option<n
             }
         }
     }
+    // Si no hay coincidencia por palabras utiles, se prueba similitud coseno
+    // sobre los registros en disco usando solo palabras utiles (sin
+    // stopwords), util para errores de tipeo o variantes.
+    let useful = Vec.new<str>()
+    for w in q.split(" ") {
+        if w.len() >= 3 && !stopword(w.clone()) {
+            useful.push(w.clone())
+        }
+    }
+    let sem_query = std.text.join(useful, " ")
+    let sem = nerivia.memoria_disco.search_semantic(notes, sem_query, 1, nerivia.memoria_disco.SEMANTIC_MIN)
+    if sem.len() > 0 {
+        return .Some(sem.get_cloned(0) ?? nerivia.memoria_disco.Registro { id: "", tipo: "", timestamp: "" })
+    }
     .None
 }
 
@@ -525,6 +539,25 @@ test "una orden ensenada se resuelve sin plantilla y sobrevive a recarga" {
         n2.learn_order("Pon música", "abrir_app", "Spotify")
         let t3 = n2.respond("pon música", 1_700_000_120)
         assert t3.response == "Vale, abriendo spotify."
+        tmp.close()?
+    }
+}
+
+test "el nucleo encuentra una nota persistida con error de tipeo por coseno" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-nucleo")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let store = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert store.ensure().is_ok()
+        let tags = Vec.new<str>()
+        let _ = store.add_episode("2027-01-01T10:00:00-03:00", "abre firefox", "", "", 0.9, 1.0, tags)
+        let n = Nucleo.new()
+        n.connect(store)
+        let t = n.respond("Recuerdas firefoks", 0)
+        assert t.expert == "memoria"
+        assert t.response.contains("abre firefox")
         tmp.close()?
     }
 }

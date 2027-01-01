@@ -583,6 +583,49 @@ pub fn search(records: Vec<Registro>, query: str) -> Vec<Registro> {
     out
 }
 
+/// Similitud coseno minima para buscar en disco cuando la coincidencia exacta
+/// por palabras no encuentra nada. Se mantiene moderada porque el vector es un
+/// hash lexical (palabras, bigramas y trigramas), no un modelo semantico.
+pub const SEMANTIC_MIN: f64 = 0.42;
+
+/// Busca registros por similitud coseno del vector hash, ordenados de mayor a
+/// menor similitud y limitados a `k`. Solo devuelve los que superan
+/// `min_score`; con vector nulo o consulta vacia devuelve una lista vacia.
+pub fn search_semantic(records: Vec<Registro>, query: str, k: u64, min_score: f64) -> Vec<Registro> {
+    let out = Vec.new<Registro>()
+    let qn = nerivia.intents.normalize(query)
+    if qn.len() == 0 || k == 0 || records.len() == 0 {
+        return out
+    }
+    let n = records.len()
+    let used = Vec.filled<bool>(n, false)
+    let qvec = nerivia.features.vector(qn)
+    let mut_k = k
+    while mut_k > 0 && out.len() < n {
+        let best_i: u64 = u64.MAX
+        let best_score = min_score
+        for i in 0..n {
+            if used.get_cloned(i) ?? true {
+                continue
+            }
+            let r = records.get_cloned(i) ?? Registro { id: "", tipo: "", timestamp: "" }
+            let hay = "${r.texto} ${r.clave} ${r.valor} ${r.app} ${r.intencion}"
+            let score = nerivia.features.cosine(qvec, nerivia.features.vector(hay))
+            if score > best_score {
+                best_score = score
+                best_i = i
+            }
+        }
+        if best_i == u64.MAX {
+            break
+        }
+        used[best_i] = true
+        out.push(records.get_cloned(best_i) ?? Registro { id: "", tipo: "", timestamp: "" })
+        mut_k -= 1
+    }
+    out
+}
+
 pub fn is_private(path: str) -> bool needs { std.sys.Fs, std.sys.Process } {
     let cmd = std.sys.command("stat")
     std.sys.arg(mut cmd, "-c")
@@ -702,6 +745,35 @@ test "poda por antiguedad e importancia conserva hechos y respeta el ensayo" {
         assert cap == 1
         let after = s.effective()
         assert after.len() == 2
+        tmp.close()?
+    }
+}
+
+test "busqueda semantica en disco ordena por similitud y respeta umbral y k" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-memoria")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/memoria.jsonl")
+        assert s.ensure().is_ok()
+        let tags = Vec.new<str>()
+        let _ = s.add_episode("2027-01-01T10:00:00-03:00", "abre firefox", "", "", 0.9, 1.0, tags.clone())
+        let _ = s.add_episode("2027-01-01T10:01:00-03:00", "me siento cansado", "", "", 0.9, 1.0, tags.clone())
+        let _ = s.add_episode("2027-01-01T10:02:00-03:00", "abre la calculadora", "", "", 0.9, 1.0, tags.clone())
+        let recs = s.effective()
+        let typo = search_semantic(recs.clone(), "firefoks", 1, SEMANTIC_MIN)
+        assert typo.len() == 1
+        let first = typo.get_cloned(0) ?? Registro { id: "", tipo: "", timestamp: "", texto: "" }
+        assert first.texto == "abre firefox"
+        let phrase = search_semantic(recs.clone(), "me siento muy cansado hoy", 2, SEMANTIC_MIN)
+        assert phrase.len() >= 1
+        let top = phrase.get_cloned(0) ?? Registro { id: "", tipo: "", timestamp: "", texto: "" }
+        assert top.texto == "me siento cansado"
+        let none = search_semantic(recs.clone(), "hola", 3, SEMANTIC_MIN)
+        assert none.len() == 0
+        let empty = search_semantic(recs, "   ", 3, SEMANTIC_MIN)
+        assert empty.len() == 0
         tmp.close()?
     }
 }

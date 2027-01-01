@@ -64,12 +64,11 @@ git log --oneline -1
 
 ## Estado al 1 de enero de 2027
 
-- `blood check` OK y `blood test` **118/118**.
-- Último bloque subido: servicio systemd de usuario
-  (`scripts/install-service.sh`) y plantilla de CI
-  (`docs/ci-workflow.yml`), sobre la poda determinista de memoria
-  (`nerivia memoria podar`), las órdenes seguras y el lanzador con lista
-  cerrada (`apps.json`).
+- `blood check` OK y `blood test` **120/120**.
+- Último bloque subido: búsqueda en disco con respaldo por similitud coseno
+  (`search_semantic` en memoria y notas del núcleo), sobre el servicio systemd
+  de usuario, la plantilla de CI, la poda determinista, las órdenes seguras y
+  el lanzador con lista cerrada (`apps.json`).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
   `orders`, `launcher`, `nucleo`, `chat`, además de los previos de
@@ -82,9 +81,9 @@ git log --oneline -1
 
 ## Próximos pasos seguros, en orden
 
-1. **Búsqueda semántica sobre disco y registro auditable**, o release v0.1
-   (config TOML, logs estables). El servicio systemd, el lanzador de apps, las
-   órdenes, la poda explícita y la compactación ya existen; el CI está
+1. **Registro auditable de acciones**, o release v0.1 (config TOML, logs
+   estables). El servicio systemd, el lanzador de apps, las órdenes, la poda
+   explícita, la compactación y la búsqueda por similitud ya existen; el CI está
    preparado pero bloqueado por el scope `workflow` del token.
 2. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por

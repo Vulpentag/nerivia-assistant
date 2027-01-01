@@ -65,8 +65,9 @@ borrar.
 - 🗃️ **Memoria persistente JSONL:** `memoria.jsonl` + `memoria.schema.json`
   con permisos `600`, correcciones y borrado append-only, y comandos
   explícitos de usuario (`memoria listar|buscar|hecho|corregir|borrar`). El
-  núcleo y el chat de CLI ya la conectan: recuerdan hechos/episodios y guardan
-  cada turno normal salvo crisis (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
+  núcleo y el chat de CLI ya la conectan: recuerdan hechos/episodios, guardan
+  cada turno normal salvo crisis y buscan en disco con respaldo por similitud
+  coseno (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
 - 📚 **Conocimiento enseñado (`knowledge.jsonl`):** cuando Nerivia no sabe una
   pregunta factual dice «No lo sé. ¿Me lo enseñas?» y guarda la respuesta con
   permisos `600`; la recupera después en el chat. Se corrige y borra con

@@ -88,4 +88,4 @@ blood run -- ordenes ruta
 normalizada y borrado total. `src/nucleo.blood` cubre la resolución de una orden
 enseñada y su recarga; `src/chat.blood` cubre la enseñanza explícita, la
 persistencia entre procesos, el rechazo de acciones no permitidas y la
-prioridad de crisis. `blood test` ejecuta todo junto (**118 pruebas**).
+prioridad de crisis. `blood test` ejecuta todo junto (**120 pruebas**).

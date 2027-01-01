@@ -92,5 +92,5 @@ explícita de la persona, no un atajo del chat.
 `src/launcher.blood` cubre validación, permisos `600`, duplicados, búsqueda por
 alias, lanzamiento real de `/bin/true` y borrado de la lista. `src/chat.blood`
 cubre la confirmación, la negativa, la cancelación por crisis y la no
-interceptación de apps ausentes. `blood test` ejecuta todo junto (**117
+interceptación de apps ausentes. `blood test` ejecuta todo junto (**120
 pruebas**).

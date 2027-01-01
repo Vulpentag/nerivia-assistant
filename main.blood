@@ -244,11 +244,20 @@ fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pr
         std.sys.Stdio.write_out("${items.len()} registro(s) vigente(s)\n")?
     } else if sub == "buscar" {
         let query = join_from(args, 2)
-        let hits = nerivia.memoria_disco.search(store.effective(), query)
-        for r in hits.view_of() {
-            print_memory_record(r.clone())?
+        let records = store.effective()
+        let hits = nerivia.memoria_disco.search(records.clone(), query)
+        if hits.len() > 0 {
+            for r in hits.view_of() {
+                print_memory_record(r.clone())?
+            }
+            std.sys.Stdio.write_out("${hits.len()} resultado(s)\n")?
+        } else {
+            let sem = nerivia.memoria_disco.search_semantic(records, query, 5, nerivia.memoria_disco.SEMANTIC_MIN)
+            for r in sem.view_of() {
+                print_memory_record(r.clone())?
+            }
+            std.sys.Stdio.write_out("${sem.len()} resultado(s) por similitud\n")?
         }
-        std.sys.Stdio.write_out("${hits.len()} resultado(s)\n")?
     } else if sub == "hecho" {
         let clave = args.get_cloned(2) ?? ""
         let valor = join_from(args, 3)
