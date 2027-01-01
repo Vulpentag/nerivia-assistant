@@ -163,6 +163,18 @@ sesión y poder borrarlo con confirmación.
   formato sin decidir, no se implementa aquí. Solo se considerará después de
   una prueba de rendimiento del proyecto con un mes de uso real.
 
+### Metas futuras (exploratorias, después de validar Linux)
+
+- **Windows:** porte posible una vez estable el núcleo en Linux. Requiere
+  reemplazar la capa de audio (PipeWire/`pw-record`/`pw-play` por WASAPI),
+  empaquetado y servicio nativo; Vosk/faster-whisper/Piper ya son
+  multiplataforma.
+- **Android:** salto mayor (servicio en primer plano, permisos de micrófono,
+  batería, sin PipeWire/systemd). Lo realista es un cliente aparte que
+  comparta protocolo/lógica con el núcleo, no el mismo daemon.
+- **Condición:** primero Linux pre-alpha usable y la prueba de rendimiento
+  de un mes; sin eso no se abre porte.
+
 ## 🧭 Cómo continuar (para una persona tercera)
 
 ### 1. Preparar el entorno
