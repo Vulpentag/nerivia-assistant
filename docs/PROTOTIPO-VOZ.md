@@ -1,8 +1,8 @@
 # Prototipo de voz: responder a «Nerivia»
 
-Prototipo mínimo para que Nerivia **responda cuando la llaman por voz**. Vive en
-la rama `prototipo/voz` y todavía no se ha fusionado a `main`. Ya se probó en
-vivo con voz humana real (micrófono de audífonos con cable) el 31-12-2026.
+Prototipo mínimo para que Nerivia **responda cuando la llaman por voz**. Ya está
+en `main` y se probó en vivo con voz humana real (micrófono de audífonos con
+cable) el 31-12-2026 y el 1-1-2027.
 
 ## Qué hace
 

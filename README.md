@@ -1,33 +1,60 @@
-# Nerivia
+<p align="center">
+  <img src="assets/banner.svg" alt="Nerivia — asistente de voz local para Linux, escrita en Blood" width="100%">
+</p>
 
-Asistente de voz local para Linux, escrita en [Blood](https://github.com/anomalyco/blood).
-No es un modelo de lenguaje: es un núcleo determinista de órdenes y respuestas
-que se vuelve más útil con un **núcleo probabilístico** de algoritmos clásicos
-(sin GPU, sin LLM y sin nube) para entender, recordar y aprender del usuario.
+<p align="center">
+  <a href="LICENSE"><img alt="Licencia MIT" src="https://img.shields.io/badge/Licencia-MIT-22c55e?style=for-the-badge"></a>
+  <img alt="Linux" src="https://img.shields.io/badge/Sistema-Linux-0ea5e9?style=for-the-badge&logo=linux&logoColor=white">
+  <img alt="Blood" src="https://img.shields.io/badge/Hecha%20en-Blood-8b5cf6?style=for-the-badge">
+  <img alt="Sin LLM ni GPU" src="https://img.shields.io/badge/Camino%20cr%C3%ADtico-Sin%20LLM%20%C2%B7%20Sin%20GPU-f97316?style=for-the-badge">
+</p>
 
-Diseño completo, diagramas, hoja de ruta y decisiones: [docs/DISENO.md](docs/DISENO.md).
+<p align="center"><em>Un camino que se hace contigo.</em></p>
 
-Otros documentos: [Filosofía](docs/FILOSOFIA.md), [Matemáticas](docs/MATEMATICAS.md),
-[Guía para IA](docs/PARA-IA.md), [Voz del dueño](docs/VOZ-DUENO.md),
-[Prototipo de voz](docs/PROTOTIPO-VOZ.md),
-[Análisis del PC](docs/ANALISIS-PC.md) y [OSS](docs/OSS.md).
+**Nerivia** es una asistente de voz local para Linux escrita en [Blood](https://github.com/anomalyco/blood).
+No es un modelo de lenguaje ni una persona: es un núcleo determinista de órdenes y
+respuestas que se vuelve más útil con **algoritmos clásicos** (Naive Bayes, muestreo de
+Thompson, similitud por coseno, ELIZA) para entender, recordar y aprender de ti.
 
-Estado: **fase 0 completada** (análisis del equipo, herramientas instaladas,
-núcleo de intenciones + generador de respuestas en Blood, renombrado a Nerivia,
-documentos nuevos y prototipo Python de charla/crisis) y **prototipo de voz
-básico** en la rama `prototipo/voz`: escucha por micrófono, detecta «oye/hola/hey
-Neri» y responde con voz local. Probado en vivo con voz real (micrófono de
-audífonos con cable) el 31-12-2026 y con el nombre Nerivia el 1-1-2027; falta
-el daemon y las pruebas de negativas.
-El proyecto será open source en GitHub más adelante; por ahora es local (git ya
-inicializado).
+Todo ocurre en tu equipo: **sin nube, sin LLM y sin GPU en el camino crítico**. Lo que
+aprende se queda en local, se puede revisar, corregir y borrar.
 
-## Qué funciona ya
+---
 
-El núcleo en Blood no necesita micrófono ni red:
+## ✨ Qué hace hoy
+
+| Área | Estado |
+|---|---|
+| 🎙️ **Wake por voz** | Responde a **«Oye Neri»**, **«Hola Neri»** y **«Hey Neri»** con voz local. Probado en vivo con voz humana real. |
+| 🧩 **Núcleo en Blood** | Plantillas de intención (`intents.blood`), gramática de respuestas (`nlg.blood`), wake (`wake.blood`) y voz (`voz.blood`). 19 tests. |
+| 🛡️ **Privacidad** | No guarda audio del micrófono, no envía datos a la red y no ejecuta shell dictado por voz. |
+| 🧠 **Aprendizaje (diseño)** | Memoria local, conocimiento enseñado, «no sé / enséñame» y charla reflexiva. Boceto en Python y diseño completo en [docs/DISENO.md](docs/DISENO.md). |
+| 🎛️ **Experimentos** | Modo música/gestos (dos aplausos + gesto) documentado y aislado, apagado por defecto y sin guardar imágenes. |
+
+> [!NOTE]
+> El **soporte de modelo** (enchufar un modelo de probabilidades o lenguaje externo) queda
+> para otra versión: su formato aún no está decidido y no se implementa aquí.
+
+## 🚀 Inicio rápido
+
+Requisitos: Linux con PipeWire (`pw-record` / `pw-play`) y las herramientas de compilación
+habituales (`curl`, `unzip`, `clang`). El instalador **no usa `sudo`**.
 
 ```sh
-# Desde la raíz del repo, con blood en el PATH
+git clone https://github.com/TU-USUARIO/nerivia.git
+cd nerivia
+
+# Instala Blood, uv, Python 3.12, dependencias y modelos en ~/.local/share/nerivia
+./scripts/setup-tools.sh
+
+export PATH="$HOME/.local/bin:$HOME/.blood/bin:$PATH"
+blood check
+blood test
+```
+
+El núcleo no necesita micrófono ni red:
+
+```sh
 blood run -- parse "Oye Neri, abre la calculadora"
 # intent: abrir_app
 # slot app: calculadora
@@ -36,198 +63,119 @@ blood run -- parse "Abre OpenCode y escribe una función en Blood que sume dos n
 # intent: abrir_opencode
 # slot prompt: una función en Blood que sume dos números
 
-blood run -- say abrir_ok Firefox
-# Hecho, abro Firefox.
-
-blood run -- wake "Oye Neri"
-# wake: oye neri
-# respuesta: ¿Sí? Dime.
-
-blood run -- wake "Oye nada"
-# sin wake
-
-blood test   # 19 tests: plantillas, NLG, wake, voz y CLI
+blood run -- say abrir_ok Firefox        # -> Hecho, abro Firefox.
+blood run -- wake "Oye Neri"             # -> wake: oye neri / respuesta: ¿Sí? Dime.
+blood run -- wake "Oye nada"             # -> sin wake
 ```
 
-El CLI `nerivia parse` usa una configuración de ejemplo (apps y plantillas); la
-carga desde `~/.config/nerivia/config.toml` y las acciones llegan en las
-siguientes fases.
+Las herramientas y los modelos se instalan fuera del repo, en `~/.local/share/nerivia/`
+(`venv/` y `models/`). Blood va en `~/.blood` y `uv` en `~/.local/bin`.
 
-## Prototipo de voz
-
-En la rama `prototipo/voz`, Nerivia ya responde a su nombre por voz; se probó en
-vivo con voz real usando el **micrófono de unos audífonos con cable** (el
-micrófono interno del Acer Aspire A315-42 no capta sonido). Detalles, límites y
-cómo elegir la entrada en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md):
+## 🎙️ Hablar con Nerivia
 
 ```sh
-blood run -- mic          # medir 3 s de micrófono (RMS y pico en dBFS)
+blood run -- mic          # mide 3 s de micrófono (RMS y pico en dBFS)
 blood run -- diagnose     # niveles, Vosk y Whisper en unos segundos
-blood run -- run          # escuchar y responder a «Oye Neri», «Hola Neri» o «Hey Neri»
+blood run -- run          # escucha y responde a «Oye Neri», «Hola Neri» o «Hey Neri»
 blood run -- run --debug  # igual, con calibración, nivel y Vosk por stderr
 ```
 
-El helper `tools/nerivia_voice.py` captura con `pw-record`, descarta la saturación
-inicial del micrófono, propone candidatos de wake con Vosk, verifica con
-Whisper `tiny` y habla con Piper + `pw-play`; el núcleo Blood
-(`src/wake.blood`, `src/voz.blood`) decide si el texto es el wake y qué
-responder. Todavía no ejecuta órdenes ni guarda audio. El **soporte de modelo**
-queda para otra versión: el formato aún no está decidido y no se implementa
-aquí.
+El helper [`tools/nerivia_voice.py`](tools/nerivia_voice.py) captura con `pw-record`,
+descarta la saturación inicial del micrófono, propone candidatos de wake con **Vosk**,
+verifica con **Whisper `tiny`** y habla con **Piper + `pw-play`**. El núcleo Blood decide si
+el texto es el wake y qué responder. Después de hablar limpia el búfer y suprime la
+entrada para no despertarse con su propia voz.
 
-## Prototipo Python y experimentos
+> [!TIP]
+> En el portátil de desarrollo (Acer Aspire A315-42) el micrófono interno no capta sonido;
+> se usa el micrófono de unos audífonos con cable. Cómo seleccionarlo, mediciones y
+> límites en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md).
 
-`prototipo/nerivia_mono.py` es un boceto en Python (no es el núcleo Blood) de
-charla reflexiva estilo ELIZA, muestreo de Thompson y red de seguridad de
-crisis. Sus pruebas se ejecutan con:
+## 🧭 Cómo funciona
 
-```sh
-python3 prototipo/test_nerivia.py
+```mermaid
+flowchart LR
+  A["🎙️ Micrófono<br/>PipeWire"] --> B["Vosk<br/>candidato de wake"]
+  B --> C["Whisper tiny<br/>verificación"]
+  C --> D["Blood<br/>wake + NLG"]
+  D --> E["Piper + pw-play<br/>voz de respuesta"]
+  D -. "próximas fases" .-> F["Memoria y conocimiento<br/>local"]
+  D -.-> G["Acciones seguras<br/>lista cerrada"]
 ```
 
-El **modo gestual** (dos aplausos para bajar la música y, si hace falta, un
-gesto de palma abierta o «T» confirmado con cámara) está documentado en
-[DISENO.md §6.5](docs/DISENO.md) como **experimento opcional, apagado por
-defecto y sin guardar imágenes**. El prototipo vive en una rama aparte y
-todavía no está integrado.
+- **Dos etapas de wake:** Vosk con gramática restringida propone el candidato; Whisper
+  verifica la ventana reciente para evitar que «Oye, abre…» despierte a Nerivia.
+- **Sin LLM en el camino crítico:** órdenes con plantillas y respuestas con gramática
+  ponderada; lo probabilístico desambigua, recuerda y adapta.
+- **Voz local:** Piper como programa externo (GPL-3.0), sin enlazar su código.
 
-Para calibrar el wake con **voz real** hay un grabador local
-(`tools/record_voice.py`) que pide 20 llamadas y 20 frases parecidas, primero
-en silencio y luego con música, y guarda los WAV en
-`~/.local/share/nerivia/voice-recordings/` (fuera del repo):
-
-```sh
-python3 tools/record_voice.py --list
-python3 tools/record_voice.py --conditions silencio
-python3 tools/record_voice.py --conditions musica --music-file ~/Música/tema.wav
-```
-
-Sin `--music-file`, la música se pone a mano cuando el script lo pida. Los
-audios son locales y se borran con `rm -rf ~/.local/share/nerivia/voice-recordings`.
-
-## Cómo aprende (y qué hace cuando no sabe)
-
-Nerivia nunca inventa: si no conoce una app, una orden o un dato, lo dice y pide
-que se lo enseñen. Lo enseñado se guarda en local y se usa la próxima vez.
+## 📁 Estructura del repositorio
 
 ```text
-Usuario: Nerivia, ¿cuál es la capital de Francia?
-Nerivia:    No lo sé. ¿Me lo enseñas?
-Usuario: París.
-Nerivia:    Vale, lo recordaré: la capital de Francia es París.
-... más tarde ...
-Usuario: Nerivia, ¿cuál es la capital de Francia?
-Nerivia:    Según me enseñaste, París.
+.
+├── main.blood                  CLI de Blood: parse, say, wake, mic, run, diagnose
+├── package.blood               paquete nerivia
+├── src/
+│   ├── intents.blood           plantillas de frase (inspiradas en HassIL)
+│   ├── nlg.blood               gramática de respuestas (inspirada en Tracery)
+│   ├── wake.blood              detección de «oye/hola/hey neri» en texto
+│   └── voz.blood               respuestas habladas y selección ponderada
+├── tools/
+│   ├── nerivia_voice.py        helper: pw-record, Vosk, Whisper, Piper, JSONL
+│   ├── test_nerivia_voice.py   pruebas sin micrófono del helper
+│   ├── record_voice.py         grabador local para calibrar el wake
+│   └── requirements.txt        dependencias Python fijadas
+├── prototipo/
+│   ├── nerivia_mono.py         boceto Python: ELIZA, crisis y Thompson
+│   └── test_nerivia.py         pruebas del boceto
+├── scripts/
+│   └── setup-tools.sh          instalación sin sudo de herramientas y modelos
+├── assets/
+│   └── banner.svg              portada del proyecto
+├── docs/                       diseño, filosofía, matemáticas y mediciones
+├── LICENSE                     MIT
+└── THIRD_PARTY_NOTICES.md      atribuciones y licencias
 ```
 
-Lo mismo con alias de apps («abre el visual» → «No conozco "el visual". ¿Qué
-aplicación es?» → «Visual Studio Code») y con órdenes nuevas, siempre que
-mapeen a una acción segura de la lista cerrada. Las ideas de IA clásica que lo
-hacen posible: vector hash de features, Naive Bayes + softmax, router de
-especialistas, memoria recuperada por coseno y recencia, charla reflexiva
-estilo ELIZA, respuestas con pesos aprendidos (bandido) y conocimiento
-enseñado. Todo explicado con diagramas en [docs/DISENO.md](docs/DISENO.md).
+## 📚 Documentación
 
-## Arquitectura prevista
+| Documento | Contenido |
+|---|---|
+| [docs/DISENO.md](docs/DISENO.md) | Diseño completo: arquitectura, núcleo probabilístico, fases y decisiones. |
+| [docs/FILOSOFIA.md](docs/FILOSOFIA.md) | Principios: el mono con editor, ELIZA, honestidad, «no sé». |
+| [docs/MATEMATICAS.md](docs/MATEMATICAS.md) | Algoritmos y límites: Bayes, Thompson, coseno, entropía. |
+| [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md) | Comandos, protocolo, mediciones y límites del prototipo de voz. |
+| [docs/VOZ-DUENO.md](docs/VOZ-DUENO.md) | Propuesta de filtro por voz del dueño (como filtro, no como llave). |
+| [docs/ANALISIS-PC.md](docs/ANALISIS-PC.md) | Análisis del equipo y resultados medidos. |
+| [docs/OSS.md](docs/OSS.md) | Proyectos open source evaluados y qué adaptar. |
+| [docs/PARA-IA.md](docs/PARA-IA.md) | Guía breve para que otra IA continúe el proyecto. |
 
-```text
-micrófono (PipeWire)
-   -> pw-record                     captura PCM 16 kHz mono
-   -> Vosk (gramática de 2 palabras) candidato de palabra clave
-   -> Whisper tiny                  verificación del wake (evita «oye, abre…»)
-   -> faster-whisper base           orden dictada
-   -> Blood                         intents + núcleo probabilístico + NLG
-   -> acción                        abrir app / opencode run / continuar sesión
-   -> Piper + pw-play               voz de respuesta
-```
+## 🗺️ Hoja de ruta
 
-Decisiones tomadas tras medir este equipo (ver [docs/ANALISIS-PC.md](docs/ANALISIS-PC.md)):
+- [x] **Fase 0** — análisis del equipo, herramientas, núcleo de intenciones y NLG en Blood.
+- [x] **Prototipo de voz** — wake en dos etapas, verificación con Whisper, respuesta con Piper
+      y prueba en vivo con micrófono de audífonos.
+- [ ] **Calibrar el wake** — negativas reales («oye nada», ruido, música) y «hey neri» con voz real.
+- [ ] **Captura de órdenes** — transcribir y actuar después del wake.
+- [ ] **Núcleo probabilístico y memoria** — features hasheadas, Naive Bayes online, router de
+      especialistas, alias y hechos enseñados, flujo «no sé → enséñame».
+- [ ] **Acciones seguras** — lanzador de apps sin shell y puente con `opencode run` (sin `--auto`).
+- [ ] **Producto** — configuración TOML, CLI de memoria, servicio systemd de usuario y CI.
 
-- **Nombre**: **Nerivia** («oye Neri», «hola Neri», «hey Neri»). «Eris» se
-  descartó porque suena como «eres» y ya hay proyectos con ese nombre.
-- **Palabra clave**: Vosk con gramática restringida detecta candidatos en
-  ~40 ms, pero la gramática forzada también confunde «Oye, abre el navegador»
-  con «oye Neri». Por eso el wake se verifica en dos etapas antes de despertar;
-  a futuro, modelo propio de openWakeWord.
-- **Dictado**: `faster-whisper` modelo `base` en CPU con `initial_prompt` y
-  `hotwords` (Firefox, OpenCode, Blood, Nerivia). `tiny` (~1,2 s) sirve para
-  órdenes cortas y para verificar el wake; `small` (~8,5 s) no compensa.
-- **Voz de respuesta**: Piper, voces `es_ES-davefx-medium` y
-  `es_ES-sharvard-medium`; se usa como programa externo (GPL-3.0).
-- **OpenCode**: `opencode run --format json --session <id> "<prompt>"` en el
-  directorio del proyecto, sin `--auto` por defecto. La sesión se reutiliza
-  para «continúa».
-- **Sin LLM local en el camino crítico**: órdenes con plantillas y respuestas
-  con gramática ponderada; lo probabilístico desambigua, recuerda y adapta.
-- **GitHub**: publicación open source más adelante (decisión del usuario).
+## 🔐 Privacidad y límites
 
-## Estructura
+- **Local por diseño:** sin red, sin nube, sin LLM y sin GPU en el camino crítico.
+- **Audio:** no se guardan grabaciones del micrófono; la ventana vive en memoria. El WAV de
+  respuesta es temporal y se borra siempre.
+- **Seguridad:** sin shell arbitraria por voz; las acciones delicadas pedirán confirmación.
+- **Honestidad:** Nerivia no finge ser humana; si no sabe, lo dice y pregunta.
+- **Crisis:** la red de seguridad del prototipo es una lista de expresiones y necesita
+  revisión por alguien con formación en salud mental y confirmar los teléfonos del país.
+- **Voz del dueño:** el filtro por voz está propuesto, no implementado todavía.
 
-```text
-main.blood              CLI de demostración (parse / say)
-src/intents.blood       plantillas de frase, inspiradas en HassIL
-src/nlg.blood           gramática de respuestas, inspirada en Tracery
-prototipo/nerivia_mono.py  boceto Python: ELIZA, crisis y Thompson (no es el núcleo)
-prototipo/test_nerivia.py  pruebas del prototipo Python
-src/wake.blood          detección de «oye/hola/hey neri» sobre texto (camino crítico)
-src/voz.blood           gramática de respuestas habladas básicas
-tools/nerivia_voice.py     helper de voz: pw-record, Vosk, Whisper, Piper, eventos JSONL
-tools/test_nerivia_voice.py pruebas sin micrófono del helper de voz
-tools/record_voice.py   grabador local de voz real (silencio y música)
-tools/requirements.txt  dependencias Python fijadas (vosk, faster-whisper, piper-tts)
-scripts/setup-tools.sh  instalación sin sudo de Blood, uv, Python y modelos
-docs/DISENO.md          diseño completo: arquitectura, núcleo probabilístico, fases
-docs/FILOSOFIA.md       principios: mono con editor, ELIZA, privacidad, «no sé»
-docs/MATEMATICAS.md     algoritmos y límites (Bayes, Thompson, coseno, entropía)
-docs/PARA-IA.md         guía breve para continuar el proyecto
-docs/VOZ-DUENO.md       propuesta de filtro por voz del dueño
-docs/PROTOTIPO-VOZ.md   comandos, protocolo y mediciones del prototipo de voz
-docs/ANALISIS-PC.md     análisis del equipo y resultados medidos
-docs/OSS.md             proyectos open source evaluados y qué adaptar
-THIRD_PARTY_NOTICES.md  atribuciones y licencias
-```
+## 📄 Licencia y créditos
 
-Las herramientas y los modelos no viven dentro del repo: se instalan en
-`~/.local/share/nerivia/` (`venv/` y `models/`). Blood va en `~/.blood` y `uv` en
-`~/.local/bin`.
-
-## Instalar las herramientas
-
-```sh
-./scripts/setup-tools.sh
-```
-
-El script no usa `sudo`: instala Blood, `uv`, Python 3.12 en un entorno
-aislado, las dependencias de `tools/requirements.txt` y los modelos. Necesita
-`curl`, `unzip` y `clang` (para compilar Blood).
-
-Para el micrófono se usa `pw-record` de PipeWire (ya presente en PikaOS 4).
-La reproducción usa `pw-play`. No hace falta `ffmpeg`: Piper escribe WAV y
-`pw-play` lo reproduce.
-
-## Próximas fases
-
-0. **Experimentos en ramas aparte**: probar el prototipo de voz con voz humana
-   real (llamadas al nombre y frases parecidas) y grabar 20 + 20 audios en
-   silencio y con música para calibrar el wake; el experimento de gestos
-   (dos aplausos y palma vs «T» sin guardar imágenes) queda en su rama.
-1. **Núcleo probabilístico** (`text`, `features`, `classifier`, `router`):
-   features hasheadas, Naive Bayes online + plantillas, softmax y router de
-   especialistas, con tests.
-2. **Memoria, conocimiento y conversación** (`memory`, `knowledge`,
-   `reflection`, `dialogue`, `learner`, `style`): alias, hechos y órdenes
-   enseñadas, flujo «no sé → enseñar», charla reflexiva, pesos aprendidos,
-   olvido.
-3. **Voz y acciones** (`tools/`, `actions`): el prototipo de voz ya tiene
-   helper JSONL, wake en dos etapas y respuesta TTS; faltan captura de órdenes,
-   lanzador de apps sin shell y puente con `opencode run`.
-4. **Producto**: configuración TOML, CLI de memoria, servicio systemd de
-   usuario y afinado con voz real.
-5. **Publicación open source** (más adelante): CI con `blood check`/`blood test`/
-   `blood lint`, release v0.1 y entrada en `awesome-blood`.
-
-## Licencia
-
-MIT. Las ideas y sintaxis adaptadas de otros proyectos se citan en
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Piper es GPL-3.0 y se usa
-como programa externo, no se enlaza ni se copia su código.
+Distribuida bajo licencia **MIT** (ver [LICENSE](LICENSE)). Las ideas, sintaxis y patrones
+adaptados de otros proyectos están citados en
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Piper es GPL-3.0 y se usa como programa
+externo, sin enlazar ni copiar su código.

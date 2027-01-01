@@ -153,12 +153,12 @@ recordar y adaptar, no para alucinar.
 | Repo Blood | `~/nerivia` con `package.blood` (`nerivia` 0.0.1, entry `nerivia.main`), `main.blood` | Hecho |
 | `src/intents.blood` | Plantillas `(a|b)`, `[opcional]`, `{lista:slot}`, `<regla>`, `{*:slot}` final; normalización español; `Engine.match_text` | Hecho, 7 tests |
 | `src/nlg.blood` | Gramática `#simbolo#`, alternativas ponderadas, variables, RNG determinista, `render_for` con fallback `situacion → prefijo → generico` | Hecho, 6 tests |
-| `src/wake.blood` | Wake `oye neri` / `hola neri` / `hey neri` como palabras seguidas; `neri` a secas y frases parecidas no activan; devuelve frase y resto normalizado | Hecho (rama `prototipo/voz`), 4 tests |
-| `src/voz.blood` | Gramática de respuestas habladas (`¿Sí? Dime.`, `Dime.`, `¿Sí?`, `Te escucho.`) y `response_for` | Hecho (rama `prototipo/voz`), 2 tests |
-| CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho (rama `prototipo/voz`) |
-| Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho (rama `prototipo/voz`); falta voz real |
+| `src/wake.blood` | Wake `oye neri` / `hola neri` / `hey neri` como palabras seguidas; `neri` a secas y frases parecidas no activan; devuelve frase y resto normalizado | Hecho, 4 tests |
+| `src/voz.blood` | Gramática de respuestas habladas (`¿Sí? Dime.`, `Dime.`, `¿Sí?`, `Te escucho.`) y `response_for` | Hecho, 2 tests |
+| CLI | `blood run -- parse`, `say`, `wake`, `mic` y `run` | Hecho |
+| Helper de voz | `tools/nerivia_voice.py`: `pw-record`, Vosk candidato, Whisper `tiny`, eventos JSONL, `say` con Piper + `pw-play`, `mic-check`; sin guardar audio | Hecho; probado en vivo con voz humana real |
 | Pruebas de voz | `tools/test_nerivia_voice.py` (normalización, gramática, WAV, TTS sin reproducir) y flujo sintético Blood + helper | OK |
-| Calidad | `blood check` OK, `blood test` 19/19, `blood lint` 0 avisos | Medido (rama `prototipo/voz`) |
+| Calidad | `blood check` OK, `blood test` 19/19, `blood lint` 0 avisos | Medido |
 | Toolchain | Blood 0.0.27 en `~/.blood`; uv 0.14.0 en `~/.local/bin`; PATH en `~/.bashrc` | Hecho |
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
@@ -197,11 +197,11 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
 
 ### 3.3 Lo que todavía no existe
 
-- Helper de voz (`tools/nerivia_voice.py`): existe el prototipo en la rama
-  `prototipo/voz` (captura, wake, verificación, TTS y protocolo JSONL); faltan
-  el dictado de órdenes, la captura continua con búfer y el daemon.
-- Grabaciones con voz real: los WAV de calibración aún no se han hecho y el
-  wake con voz humana no está probado.
+- Helper de voz (`tools/nerivia_voice.py`): el prototipo ya está en `main`
+  (captura, wake, verificación, TTS y protocolo JSONL); faltan el dictado de
+  órdenes y el daemon.
+- Wake con voz real: probado con «Oye Neri» en tres llamadas y con el nombre
+  anterior; faltan negativas con ruido/música y «hey neri» con voz real.
 - Soporte de modelo: idea para otra versión; formato sin decidir, no
   implementado.
 - Modo música y modo gestual (§6.5): solo diseño y experimento en rama aparte;

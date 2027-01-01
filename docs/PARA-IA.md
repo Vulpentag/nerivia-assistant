@@ -2,19 +2,23 @@
 Leer: este archivo, DISENO.md, MATEMATICAS.md y FILOSOFIA.md.
 
 ## Estado
-Repo local `~/nerivia` con git. En `main`: intenciones, NLG y CLI en Blood (13 tests),
-prototipo Python `prototipo/nerivia_mono.py`, grabador `tools/record_voice.py` y docs.
-En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara.
-En la rama `prototipo/voz`: prototipo básico de voz (19 tests en Blood):
-`src/wake.blood`, `src/voz.blood`, `tools/nerivia_voice.py` y
-`tools/test_nerivia_voice.py`; escucha con Vosk/Whisper y responde con Piper.
-Probado en vivo con voz real el 31-12-2026 usando el **micrófono de audífonos
-con cable** (el micrófono interno del Acer Aspire A315-42 no capta sonido):
-Vosk detectó «oye neri» y «hola neri», Whisper `tiny` verificó y el usuario oyó
-la respuesta por audífonos. El helper descarta la saturación inicial del
-micrófono (2–4 s) y la gramática Vosk ya no incluye «nada» como competidor.
-Faltan negativas reales con ruido/música y revisar `hey neri`. El soporte de
-modelo queda para otra versión (formato sin decidir). Lo demás es propuesto.
+Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
+(19 tests), CLI con `parse`, `say`, `wake`, `mic`, `run` y `diagnose`, prototipo
+Python `prototipo/nerivia_mono.py`, grabador `tools/record_voice.py`, helper
+`tools/nerivia_voice.py` con sus pruebas y documentación.
+En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara
+(sin fusionar).
+
+El prototipo de voz escucha con Vosk/Whisper y responde con Piper. Probado en
+vivo con voz real usando el **micrófono de audífonos con cable** (el micrófono
+interno del Acer Aspire A315-42 no capta sonido): con el nombre anterior se
+reconoció «oye nara» y «hola nara» el 31-12-2026; con el nombre actual,
+«Oye Neri» se reconoció en tres de tres llamadas el 1-1-2027 y el usuario oyó
+la respuesta. El helper descarta la saturación inicial del micrófono (2–4 s),
+suprime la entrada tras hablar para no despertarse con su propia voz y la
+gramática Vosk no incluye «nada» como competidor. Faltan negativas reales con
+ruido/música y revisar «hey neri». El soporte de modelo queda para otra versión
+(formato sin decidir). Lo demás es propuesto.
 
 ## Sistema
 ```mermaid
