@@ -216,11 +216,14 @@ micrófono sí se probó, pero el reconocimiento con voz real está pendiente.
   [CONOCIMIENTO.md](CONOCIMIENTO.md)); faltan `learner`, `style`, `dialogue`,
   perfil, olvido y calibración.
 - Lanzador conectado a voz y entradas `.desktop`, puente con `opencode run` y
-  carga de configuración TOML.
-- Daemon/servicio systemd y bucle de voz continuo.
+  carga de configuración TOML (el lanzador con lista cerrada ya existe en
+  `src/launcher.blood`).
+- Servicio systemd de usuario instalable (`scripts/install-service.sh`, ver
+  [SERVICIO.md](SERVICIO.md)); falta el bucle de voz continuo validado y un
+  subcomando `daemon` dedicado.
 - Pruebas con voz real, con ruido y con el micrófono interno.
-- CI en GitHub (por ahora el repo es público pero sin flujo de integración
-  continua) y release v0.1.
+- Release v0.1 y publicación de ejemplos; el workflow de CI está preparado en
+  `docs/ci-workflow.yml` pero aún no activo (ver [SERVICIO.md](SERVICIO.md)).
 
 ---
 
@@ -1503,13 +1506,14 @@ renombró Nara a Nerivia: el repo pasó a `~/nerivia`, los modelos y el venv a
 de entorno pasaron a `NERIVIA_DATA`, `NERIVIA_VOICE` y
 `NERIVIA_VOICE_HELPER`.
 
-### 15.3 Ejecución y servicio (propuesto)
+### 15.3 Ejecución y servicio (prototipo)
 
-- Fase 3: `nerivia run` en una terminal para probar el bucle de voz.
-- Fase 4: unidad de usuario systemd (`~/.config/systemd/user/nerivia.service`) que
-  ejecute `nerivia daemon`, con `Restart=on-failure` y logs en
-  `~/.local/share/nerivia/logs/nerivia.log`.
-- Registro en autostart gráfico opcional; no requiere root.
+- `nerivia run` en una terminal para probar el bucle de voz.
+- `scripts/install-service.sh` escribe la unidad de usuario systemd
+  (`~/.config/systemd/user/nerivia.service`) que ejecuta `blood run -- run` con
+  `Restart=on-failure` y logs en journald (`journalctl --user -u nerivia.service`);
+  soporta `--now` y `--uninstall`; no requiere root. Ver [SERVICIO.md](SERVICIO.md).
+- El arranque automático con voz real sigue condicionado a validar el micrófono.
 
 ---
 

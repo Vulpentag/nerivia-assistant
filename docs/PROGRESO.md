@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 64 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 66 %
 >
 > El gráfico `progress.svg` resume esta tabla (actualizado el 1 de enero de 2027); la tabla de abajo es la fuente vigente.
 
@@ -32,7 +32,7 @@ visual del avance; no es una métrica exacta.
 | **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
 | **Memoria y conocimiento** | 90 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat; conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`; corrección/olvido de un hecho desde CLI y chat, «olvida lo que sabes de mí» confirmado, compactación explícita y poda determinista por antigüedad/baja importancia con `--confirmar`; faltan búsqueda semántica sobre disco y registro auditable. |
 | **Voz + acciones seguras** | 40 % | 🟡 En curso | Capturar órdenes tras el wake, conectar el lanzador con la voz y puente con OpenCode. |
-| **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, servicio systemd, CI y release v0.1. |
+| **Producto y publicación** | 35 % | 🟡 En curso | Config TOML, logs estables, activar CI y release v0.1 (servicio systemd de usuario ya está; el workflow queda como plantilla). |
 
 ## ✅ Hecho y verificado
 
@@ -68,6 +68,16 @@ visual del avance; no es una métrica exacta.
       explícitas atómicas con permisos `600`, y poda determinista por
       antigüedad/baja importancia con confirmación explícita
       (`nerivia memoria podar`).
+- [x] **Servicio systemd de usuario:** `scripts/install-service.sh` escribe
+      `~/.config/systemd/user/nerivia.service` con `blood run -- run`,
+      `Restart=on-failure` y logs por journald; soporta `--now` y
+      `--uninstall`. Probado con directorio temporal; falta probar el servicio
+      real con micrófono. Documentado en [SERVICIO.md](SERVICIO.md).
+- [ ] **CI en GitHub Actions:** workflow listo en `docs/ci-workflow.yml`
+      (Blood 0.0.27 fijado, `blood check`, `blood test` y `blood lint`
+      informativo). No se pudo subir a `.github/workflows/` porque el token de
+      `gh` no tiene scope `workflow`; pendiente de copiarlo cuando el usuario
+      autorice ese scope.
 - [x] **Poda por antigüedad y baja importancia:** `Store.prune` en
       `src/memoria_disco.blood` y CLI
       `nerivia memoria podar [--dias N] [--importancia-min X] [--max N] [--confirmar]`.
@@ -237,13 +247,18 @@ sesión y poder borrarlo con confirmación.
 ### Fase 4 · Producto
 
 - `~/.config/nerivia/config.toml` (apps, voces, teléfonos de ayuda, permisos).
-- CLI de memoria (`nerivia memory list|teach|forget|export`).
-- Servicio systemd de usuario y bucle de voz continuo.
+- CLI de memoria (`nerivia memory list|teach|forget|export`): ya existe como
+  `nerivia memoria ...` en JSONL.
+- Servicio systemd de usuario: unidad instalable con
+  `scripts/install-service.sh`; el bucle de voz continuo depende de validar el
+  micrófono.
 - Logs comprensibles y modo diagnóstico estable.
 
 ### Fase 5 · Publicación y calidad
 
-- CI con `blood check`, `blood lint` y `blood test` en GitHub Actions.
+- [ ] CI en GitHub Actions con `blood check`, `blood test` y `blood lint`
+      informativo: plantilla en `docs/ci-workflow.yml` (Bloqueo: scope
+      `workflow` del token de `gh`).
 - Ejemplos de uso, release **v0.1** y entrada en `awesome-blood`.
 - Medir y documentar rendimiento en hardware modesto.
 
@@ -346,6 +361,7 @@ experimentales (como `prototipo/gestos`) no se fusionan hasta tener datos reales
 | Núcleo probabilístico | nuevo `src/features.blood`, `classifier.blood`, `router.blood` | `blood test` + documentos |
 | Memoria / conocimiento | nuevo `src/memory.blood`, `knowledge.blood` | `blood test` + prueba manual |
 | Acciones / OpenCode | `src/launcher.blood`, `main.blood`, `tools/` | `blood test` + `blood run -- apps ...` |
+| Servicio / CI | `scripts/install-service.sh`, `.github/workflows/ci.yml` | `sh -n`, prueba con `NERIVIA_SYSTEMD_DIR` temporal, revisar Actions |
 | Documentación / diseño | `README.md`, `docs/` | revisar enlaces y coherencia |
 
 ### 6. Antes de dar algo por terminado

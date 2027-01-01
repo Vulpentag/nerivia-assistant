@@ -48,7 +48,7 @@ borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| **Fase 0:** núcleo Blood, instalador, documentación y repo público. | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL con poda explícita, conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`). | **Servicio systemd de usuario, CI y conexión del lanzador con voz.** |
+| **Fase 0:** núcleo Blood, instalador, documentación, repo público y servicio systemd de usuario (CI preparado, pendiente de scope `workflow`). | **Prototipo de voz** (wake y TTS en vivo; faltan negativas y capturar la orden) y **prototipo de núcleo** (features, Bayes, router, ELIZA, crisis, memoria JSONL con poda explícita, conocimiento enseñado, alias en `profile.json`, órdenes en `orders.jsonl` y lanzador con lista cerrada en `apps.json`). | **Conectar el lanzador con voz, release v0.1 y búsqueda semántica sobre disco.** |
 
 **Hoy, con honestidad:**
 
@@ -264,6 +264,8 @@ blood run -- opencode "explica este error de compilación"
 ├── tools/                   helper de voz Python, pruebas y grabador
 ├── prototipo/               boceto Python (ELIZA, crisis, Thompson) y chat/ (maqueta gráfica)
 ├── scripts/setup-tools.sh   instalación sin sudo de herramientas y modelos
+├── scripts/install-service.sh  unidad systemd de usuario (y --uninstall)
+├── docs/ci-workflow.yml     plantilla de CI (copiar a .github/workflows/)
 ├── assets/
 │   ├── blood.svg            logo de Blood
 │   └── svg/                 15 gráficos del proyecto (banner, progreso, filosofía…)
@@ -283,6 +285,7 @@ blood run -- opencode "explica este error de compilación"
 | [docs/PERFIL.md](docs/PERFIL.md) | Perfil local y alias de aplicaciones: `profile.json`, flujo en el chat y límites. |
 | [docs/ORDENES.md](docs/ORDENES.md) | Órdenes enseñadas: `orders.jsonl`, enseñanza explícita y límites. |
 | [docs/APPS.md](docs/APPS.md) | Lanzador de aplicaciones con lista cerrada (`apps.json`), confirmación y límites. |
+| [docs/SERVICIO.md](docs/SERVICIO.md) | CI en GitHub y servicio systemd de usuario: instalación, logs y límites. |
 | [docs/CHAT-UI.md](docs/CHAT-UI.md) | Maqueta de interfaz gráfica para el chat: cómo abrirla, qué simula y qué falta. |
 | [docs/VERSIONADO.md](docs/VERSIONADO.md) | Cómo se versiona el proyecto (SemVer, alpha/beta/rc). |
 | [docs/DISENO.md](docs/DISENO.md) | Arquitectura, núcleo probabilístico, fases y decisiones. |
@@ -309,7 +312,9 @@ blood run -- opencode "explica este error de compilación"
 - [x] **Compactación explícita** — `memoria compactar <N>` y `conocimiento compactar` con `--confirmar`, atómicos y con permisos `600`.
 - [x] **Lanzador de apps con lista cerrada** — `apps.json` con binarios permitidos, sin shell y con confirmación explícita `sí/no` (ver [docs/APPS.md](docs/APPS.md)).
 - [x] **Poda por antigüedad y baja importancia** — `nerivia memoria podar` con política determinista, ensayo sin `--confirmar` y confirmación explícita; conserva hechos, correcciones y borrados.
-- [ ] **Producto** — servicio systemd de usuario y CI.
+- [x] **Servicio systemd de usuario** — unidad instalable con `scripts/install-service.sh` y `--uninstall` (ver [docs/SERVICIO.md](docs/SERVICIO.md)).
+- [ ] **CI en GitHub Actions** — workflow listo en `docs/ci-workflow.yml`; falta copiarlo a `.github/workflows/ci.yml` con un token que tenga scope `workflow`.
+- [ ] **Release v0.1** — configuración TOML, logs estables y publicación.
 
 Detalle y criterio de terminado por tarea en
 [docs/PROGRESO.md](docs/PROGRESO.md).

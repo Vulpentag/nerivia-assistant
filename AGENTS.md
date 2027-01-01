@@ -65,10 +65,11 @@ git log --oneline -1
 ## Estado al 1 de enero de 2027
 
 - `blood check` OK y `blood test` **118/118**.
-- Último bloque subido: poda determinista de memoria (`Store.prune`, CLI
-  `nerivia memoria podar` con ensayo y `--confirmar`), sobre los bloques de
-  órdenes seguras y lanzador de apps con lista cerrada (`apps.json`,
-  confirmación `sí/no`, sin shell).
+- Último bloque subido: servicio systemd de usuario
+  (`scripts/install-service.sh`) y plantilla de CI
+  (`docs/ci-workflow.yml`), sobre la poda determinista de memoria
+  (`nerivia memoria podar`), las órdenes seguras y el lanzador con lista
+  cerrada (`apps.json`).
 - Módulos Blood del prototipo: `features`, `classifier`, `intents`, `router`,
   `reflection`, `memoria`, `memoria_disco`, `crisis`, `knowledge`, `profile`,
   `orders`, `launcher`, `nucleo`, `chat`, además de los previos de
@@ -81,9 +82,10 @@ git log --oneline -1
 
 ## Próximos pasos seguros, en orden
 
-1. **Producto**: servicio systemd de usuario y CI en GitHub, o búsqueda
-   semántica sobre disco/registro auditable; la poda explícita de memoria ya
-   existe (`nerivia memoria podar`) y no se borra nada en segundo plano.
+1. **Búsqueda semántica sobre disco y registro auditable**, o release v0.1
+   (config TOML, logs estables). El servicio systemd, el lanzador de apps, las
+   órdenes, la poda explícita y la compactación ya existen; el CI está
+   preparado pero bloqueado por el scope `workflow` del token.
 2. **Voz**: seguir solo lo que no dependa de micrófono; la validación real de
    negativas, «hey neri» y captura de orden tras wake está bloqueada por
    hardware/entorno. No presentar como probado lo que no se escuchó en vivo.
@@ -96,3 +98,7 @@ git log --oneline -1
   no capta; se usan audífonos con cable).
 - No hay `jsonschema` instalado para validar externamente contra los esquemas;
   la validación actual es estructural en código.
+- El token de `gh` no tiene scope `workflow`: GitHub rechaza crear/actualizar
+  `.github/workflows/*.yml`. La plantilla está en `docs/ci-workflow.yml`; para
+  activarla hace falta `gh auth refresh -s workflow` (interactivo) o crear el
+  archivo desde la web.

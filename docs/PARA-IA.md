@@ -81,11 +81,13 @@ flowchart LR
 1. Probar negativas de wake con voz real (silencio, ruido, música) y el dictado
    posterior al wake; el micrófono interno del portátil no funciona, usar
    audífonos con micrófono o entrada externa.
-2. Producto y calidad: servicio systemd de usuario, CI en GitHub, búsqueda
-   semántica sobre disco y registro auditable (el flujo «no sé → enséñame», la
-   corrección y el olvido de hechos desde CLI/chat, los alias, las órdenes
-   seguras, el lanzador de apps con lista cerrada, el olvido total, la
-   compactación explícita y la poda determinista de memoria ya existen).
+2. Búsqueda semántica sobre disco y registro auditable, o release v0.1
+   (config TOML, logs estables). El servicio systemd de usuario ya existe y el
+   workflow de CI está en `docs/ci-workflow.yml` (bloqueado por el scope
+   `workflow` del token de `gh`), igual que el flujo «no sé → enséñame», la corrección y el olvido
+   de hechos desde CLI/chat, los alias, las órdenes seguras, el lanzador de
+   apps con lista cerrada, el olvido total, la compactación explícita y la poda
+   determinista de memoria.
 3. Clasificador, Thompson y hábitos, con tests.
 4. Voz y acciones.
 
