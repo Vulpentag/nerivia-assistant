@@ -49,8 +49,11 @@ real usando el micrófono de unos audífonos con cable (1 de enero de 2027).
   auditar.
 - **Nada de nube:** el camino crítico funciona sin red, sin LLM y sin GPU.
 - **Nada de ruido:** no guarda audio ni imágenes; lo que recuerda se puede olvidar.
+- **Olvido gradual:** Nerivia pierde memoria de hechos y alias poco a poco si no son
+  reforzados, imitando la memoria humana natural. El comando `olvida lo que sabes`
+  borra todo de golpe, pero el olvido natural sigue una curva exponencial suave.
 
----
+--- 
 
 *Filosofía viva del proyecto. Si una decisión técnica choca con estos principios, se
 revisa la decisión, no el principio.*

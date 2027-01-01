@@ -1,5 +1,9 @@
 # Guía para una IA que continúe Nerivia
-Leer: PROGRESO.md (estado y que sigue), este archivo, DISENO.md, MATEMATICAS.md y FILOSOFIA.md.
+1. Leer PROGRESO.md (estado actual y que sigue)
+2. Este archivo: cómo conectar Nerivia con OpenCode
+3. DISENO.md (arquitectura completa)
+4. MATEMATICAS.md (álgormites y límites)
+5. FILOSOFIA.md (principios)
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
@@ -48,7 +52,11 @@ flowchart LR
 1. Grabar en búfer continuo para no perder la orden dicha junto al wake.
 2. Muestreo de Thompson en lugar de Hedge; reescribir el criterio de §12.3.
 3. Definir cómo se calcula la confianza del dictado.
-4. Fijar permisos explícitos de OpenCode.
+4. **Fijar permisos explícitos de OpenCode:** Neri nunca ejecuta `--auto`; siempre
+   construye `opencode run --format json --session <id> "<prompt>"` y espera
+   confirmación explícita (tecla Enter o clic) antes de proceder. Ver
+   [src/opencode.blood](src/opencode.blood) y la sección "Conexión con OpenCode"
+   en la guía para IAs.
 5. Unificar las fases entre OSS.md y DISENO.md.
 
 ## Almacenamiento binario (propuesta)
@@ -70,3 +78,22 @@ flowchart LR
 
 ## Voz del dueño
 Ver VOZ-DUENO.md (propuesta). Borrar memoria y OpenCode exigen confirmación con teclado o clic.
+
+### Conexión con OpenCode
+
+Cuando una persona lanza OpenCode manualmente (fuera de Nerivia), Neri puede
+aconsejar o pasar el prompt textual. El flujo es:
+
+1. El usuario dice o escribe un prompt para OpenCode (p. ej. `"abre OpenCode y
+   escribe una función en Blood que sume dos números"`).
+2. Neri usa `extract_prompt()` (ver [src/opencode.blood](src/opencode.blood)) para
+   obtener solo el texto dictado: `"una función en Blood que sume dos números"`.
+3. Neri construye `opencode run --format json --session <id> "<prompt>"` y **no**
+   incluye `--auto` por defecto.
+4. El sistema OpenCode se ejecuta en una sesión aislada, sin acceso a los datos
+   sensibles de Nerivia por defecto.
+5. Si la acción es delicada (borrar memoria, cambiar configuración crítica), Neri
+   pide confirmación por teclado/clic antes de proceder.
+
+Este diseño garantiza que OpenCode nunca se ejecute por voz descontextualizada y
+siempre bajo supervisión explícita humana.

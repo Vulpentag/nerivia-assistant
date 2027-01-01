@@ -1,0 +1,204 @@
+// Configuracion local de Nerivia.
+//
+// Un archivo JSON pequeno y legible en `~/.config/nerivia/config.json`
+// (o `$NERIVIA_CONFIG`). Lo leen Blood y el helper de voz: Blood decide la
+// personalidad y el helper usa la voz, la velocidad y el verificador.
+namespace nerivia.config
+
+pub struct Config {
+    pub voice: str = "es_ES-sharvard-medium.onnx"
+    pub personality: str = "serena"
+    pub speed: f64 = 1.0
+    pub verify_model: str = "tiny"
+}
+
+@derive(std.Json)
+struct ConfigJson {
+    voice: str = "es_ES-sharvard-medium.onnx"
+    personality: str = "serena"
+    speed: f64 = 1.0
+    verify_model: str = "tiny"
+}
+
+pub fn default_config() -> Config {
+    Config {
+        voice: "es_ES-sharvard-medium.onnx",
+        personality: "serena",
+        speed: 1.0,
+        verify_model: "tiny",
+    }
+}
+
+pub fn personalities() -> Vec<str> {
+    ["serena", "breve", "cercana", "juguetona"].to_vec()
+}
+
+pub fn is_valid_personality(name: str) -> bool {
+    name == "serena" || name == "breve" || name == "cercana" || name == "juguetona"
+}
+
+pub fn is_valid_verify_model(name: str) -> bool {
+    name == "tiny" || name == "base" || name == "small"
+}
+
+/// Devuelve un mensaje de error, o "" si la configuracion es valida.
+pub fn validate(c: Config) -> str {
+    if c.voice.trim().len() == 0 {
+        return "la voz no puede estar vacia"
+    }
+    if !is_valid_personality(c.personality) {
+        return "personalidad desconocida (usa: serena, breve, cercana o juguetona)"
+    }
+    if !is_valid_verify_model(c.verify_model) {
+        return "verificador desconocido (usa: tiny, base o small)"
+    }
+    if c.speed < 0.5 || c.speed > 2.0 {
+        return "la velocidad debe estar entre 0.5 y 2.0"
+    }
+    ""
+}
+
+pub fn to_json(c: Config) -> str {
+    let j = ConfigJson {
+        voice: c.voice.clone(),
+        personality: c.personality.clone(),
+        speed: c.speed,
+        verify_model: c.verify_model.clone(),
+    }
+    std.json.encode(j)
+}
+
+/// Decodifica un objeto JSON; los campos ausentes toman su valor por defecto.
+pub fn from_json(text: str) -> Config {
+    let j = match try { std.json.decode<ConfigJson>(text)? } {
+        .Ok(v) => v,
+        .Err(_) => ConfigJson {},
+    }
+    Config {
+        voice: j.voice,
+        personality: j.personality,
+        speed: j.speed,
+        verify_model: j.verify_model,
+    }
+}
+
+pub fn config_path() -> str needs { std.sys.Env } {
+    if std.sys.Env.var("NERIVIA_CONFIG") is .Some(p) {
+        if p.len() > 0 {
+            return p
+        }
+    }
+    let base = std.sys.Env.var("XDG_CONFIG_HOME") ?? "${std.sys.Env.var("HOME") ?? "."}/.config"
+    "${base}/nerivia/config.json"
+}
+
+/// Carga la configuracion; si no existe o esta rota, usa los valores por defecto.
+pub fn load() -> Config needs { std.sys.Env, std.sys.Fs } {
+    let path = config_path()
+    let exists = std.sys.Fs.exists(path) ?? false
+    if !exists {
+        return default_config()
+    }
+    let text = std.sys.Fs.read_text(path) ?? ""
+    if text.len() == 0 {
+        return default_config()
+    }
+    let c = from_json(text)
+    if validate(c).len() > 0 {
+        default_config()
+    } else {
+        c
+    }
+}
+
+pub fn save(path: str, c: Config) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let parent = std.path.parent(path) ?? "."
+    std.sys.Fs.make_dir_all(parent)?
+    std.sys.write_text(path, "${to_json(c)}\n")?
+}
+
+/// Aplica `clave=valor` sobre `c`; devuelve "" si todo fue bien.
+pub fn apply_setting(mut c: Config, key: str, value: str) -> str {
+    let k = std.text.ascii_lower_str(key.trim())
+    let v = value.trim()
+    if k == "voice" {
+        if v.len() == 0 {
+            return "la voz no puede estar vacia"
+        }
+        c.voice = v.clone()
+    } else if k == "personality" {
+        let p = std.text.ascii_lower_str(v)
+        if !is_valid_personality(p) {
+            return "personalidad desconocida (usa: serena, breve, cercana o juguetona)"
+        }
+        c.personality = p
+    } else if k == "speed" {
+        let parsed = match try { std.num.parse_f64(v)? } {
+            .Ok(x) => x,
+            .Err(_) => -1.0,
+        }
+        if parsed < 0.5 || parsed > 2.0 {
+            return "la velocidad debe estar entre 0.5 y 2.0"
+        }
+        c.speed = parsed
+    } else if k == "verify_model" || k == "verify-model" {
+        let m = std.text.ascii_lower_str(v)
+        if !is_valid_verify_model(m) {
+            return "verificador desconocido (usa: tiny, base o small)"
+        }
+        c.verify_model = m
+    } else {
+        return "clave desconocida: ${key}"
+    }
+    ""
+}
+
+test "la configuracion por defecto es valida" {
+    let c = default_config()
+    assert validate(c).len() == 0
+    assert c.personality == "serena"
+    assert c.verify_model == "tiny"
+}
+
+test "el JSON conserva voz, personalidad, velocidad y verificador" {
+    let c = Config {
+        voice: "es_ES-davefx-medium.onnx",
+        personality: "cercana",
+        speed: 0.9,
+        verify_model: "base",
+    }
+    let roundtrip = from_json(to_json(c))
+    assert roundtrip.voice == "es_ES-davefx-medium.onnx"
+    assert roundtrip.personality == "cercana"
+    assert roundtrip.speed == 0.9
+    assert roundtrip.verify_model == "base"
+}
+
+test "los campos ausentes usan valores por defecto" {
+    let c = from_json("{}")
+    assert c.personality == "serena"
+    assert c.speed == 1.0
+    assert validate(c).len() == 0
+}
+
+test "rechaza personalidades, voces y velocidades invalidas" {
+    assert validate(Config { personality: "desconocida" }).len() > 0
+    assert validate(Config { voice: "  " }).len() > 0
+    assert validate(Config { speed: 3.0 }).len() > 0
+    assert validate(Config { verify_model: "huge" }).len() > 0
+}
+
+test "apply_setting cambia y valida cada clave" {
+    let c = default_config()
+    assert apply_setting(mut c, "voice", "es_ES-davefx-medium.onnx").len() == 0
+    assert c.voice == "es_ES-davefx-medium.onnx"
+    assert apply_setting(mut c, "personality", "Juguetona").len() == 0
+    assert c.personality == "juguetona"
+    assert apply_setting(mut c, "speed", "1.25").len() == 0
+    assert c.speed == 1.25
+    assert apply_setting(mut c, "verify-model", "base").len() == 0
+    assert c.verify_model == "base"
+    assert apply_setting(mut c, "personality", "otra").len() > 0
+    assert apply_setting(mut c, "speed", "9").len() > 0
+    assert apply_setting(mut c, "nada", "x").len() > 0
+}

@@ -1,26 +1,52 @@
 // Respuestas habladas basicas del prototipo de voz.
 namespace nerivia.voz
 
-/// Gramatica de respuestas del prototipo; el nucleo elige el texto y el
-/// helper solo lo sintetiza y reproduce.
+/// Gramatica de respuestas base (personalidad serena).
 pub fn grammar() -> nerivia.nlg.Grammar {
+    grammar_for("serena")
+}
+
+/// Gramatica de respuestas segun la personalidad configurada.
+/// La personalidad cambia el tono, nunca la honestidad ni la seguridad.
+pub fn grammar_for(personality: str) -> nerivia.nlg.Grammar {
     let g = nerivia.nlg.Grammar.new()
-    g.add("wake", "¿Sí? Dime.", 5)
-    g.add("wake", "Dime.", 2)
-    g.add("wake", "¿Sí?", 1)
-    g.add("wake", "Te escucho.", 1)
+    let style = std.text.ascii_lower_str(personality)
+    if style == "breve" {
+        g.add("wake", "¿Sí?", 5)
+        g.add("wake", "Dime.", 4)
+        g.add("wake", "Te escucho.", 1)
+    } else if style == "cercana" {
+        g.add("wake", "Aquí estoy.", 4)
+        g.add("wake", "¿Sí? Dime.", 4)
+        g.add("wake", "Te escucho.", 2)
+    } else if style == "juguetona" {
+        g.add("wake", "¿Me llamabas?", 4)
+        g.add("wake", "Dime, dime.", 3)
+        g.add("wake", "Aquí ando.", 2)
+    } else {
+        g.add("wake", "¿Sí? Dime.", 5)
+        g.add("wake", "Dime.", 2)
+        g.add("wake", "¿Sí?", 1)
+        g.add("wake", "Te escucho.", 1)
+    }
     g.add("generico", "No entendí.", 1)
     g
 }
 
-/// Si `text` contiene el wake, devuelve una respuesta; si no, `.None`.
-pub fn response_for(text: str, seed: u64) -> Option<str> {
+/// Si `text` contiene el wake, devuelve una respuesta con la personalidad
+/// indicada; si no, `.None`.
+pub fn response_for_style(text: str, seed: u64, personality: str) -> Option<str> {
     if nerivia.wake.detect(text) is .Some(w) {
         let vars = Map.new<str, str>()
         vars.insert("frase", w.phrase)
-        return .Some(grammar().render("wake", vars, seed))
+        return .Some(grammar_for(personality).render("wake", vars, seed))
     }
     .None
+}
+
+/// Respuesta con la personalidad por defecto (`serena`).
+pub fn response_for(text: str, seed: u64) -> Option<str> {
+    response_for_style(text, seed, "serena")
 }
 
 test "responde cuando lo llaman por su nombre" {
@@ -38,4 +64,16 @@ test "no responde a frases que no son el wake" {
     assert response_for("Oye nada", 1).is_none()
     assert response_for("Nerivia", 1).is_none()
     assert response_for("Oye, abre el navegador", 1).is_none()
+}
+
+test "las personalidades cambian el tono pero no el wake" {
+    let a = response_for_style("Oye Neri", 1, "breve") ?? ""
+    let b = response_for_style("Oye Neri", 1, "cercana") ?? ""
+    let c = response_for_style("Oye Neri", 1, "juguetona") ?? ""
+    assert a.len() > 0
+    assert b.len() > 0
+    assert c.len() > 0
+    assert response_for_style("Oye nada", 1, "juguetona").is_none()
+    let fallback = response_for_style("Oye Neri", 1, "rara") ?? ""
+    assert fallback == (response_for("Oye Neri", 1) ?? "")
 }

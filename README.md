@@ -30,7 +30,7 @@ aprende se queda en local, se puede revisar, corregir y borrar.
 
 | ✅ Hecho | 🟡 En curso | ⬜ Pensado |
 |---|---|---|
-| Fase 0: núcleo Blood, instalador, documentación y repo público. | Prototipo de voz: wake y TTS probados en vivo; faltan negativas reales y capturar la orden. | Núcleo probabilístico, memoria, conocimiento, acciones seguras, config y servicio. |
+| **Fase 0: núcleo Blood, instalador, documentación y repo público.** | **Prototipo de voz: wake y TTS probados en vivo; faltan negativas reales y capturar la orden.** | **Núcleo probabilístico, memoria, conocimiento, acciones seguras, config y servicio.** |
 
 > [!TIP]
 > ¿Quieres saber **qué falta, en qué orden y cómo continuar**? Toda la guía de avance
@@ -101,6 +101,41 @@ El **núcleo que decide** —intenciones, respuestas, wake y voz— está escrit
 [Blood](https://github.com/anomalyco/blood). Los helpers de audio (captura, Vosk,
 Whisper, Piper) son procesos externos pequeños que solo convierten voz en eventos y
 texto en voz; la decisión siempre vuelve a Blood.
+
+## 🎨 Logo y marca
+
+Nerivia tiene identidad visual propia:
+
+- **`assets/banner.svg`**: portada del proyecto, con ondas de voz y el nombre.
+- **`assets/blood.svg`**: logo oficial de Blood, proyecto MIT.
+- **`assets/progress.svg`**: barra de progreso orientativa, no genérica (patrones geométricos sutiles, gradientes orbitales, etiquetas legibles).
+- **Futuro**: avatar 2D/3D opcional en glTF/VRM, configurables por el usuario y optimizados para CPU integrada.
+
+## 🎤 Configuración de voz y personalidad
+
+Nerivia permite configurar la voz y el "estilo" de respuesta sin cambiar el núcleo:
+
+| Parámetro | Valores | Descripción |
+|---|---|---|
+| `voice` | `es_ES-sharvard-medium.onnx`, `es_ES-davefx-medium.onnx` | Modelo de síntesis de voz Piper |
+| `personality` | `serena`, `breve`, `cercana`, `juguetona` | **Cambia el tono** de las respuestas habladas, nunca la honestidad ni la seguridad. |
+| `speed` | `0.5` – `2.0` | Velocidad de habla (1.0 = normal) |
+| `verify_model` | `tiny`, `base`, `small` | Modelo Whisper para verificar wake phrases |
+
+**Ejemplo de configuración** (`~/.config/nerivia/config.json`):
+
+```json
+{
+  "voice": "es_ES-davefx-medium.onnx",
+  "personality": "juguetona",
+  "speed": 1.1,
+  "verify_model": "base"
+}
+```
+
+Usa `nerivia config set voice=es_ES-sharvard-medium.onnx personality=serena speed=1.0 verify-model=tiny` para cambiar desde el CLI.
+
+**Nota:** Los cambios de `personality` solo modifican el patrón de la gramática de respuestas (ver [src/voz.blood](src/voz.blood)), nunca la estructura ni la honestidad del sistema.
 
 ## 🎙️ Hablar con Nerivia
 

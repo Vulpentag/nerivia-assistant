@@ -1,0 +1,382 @@
+// Analizador y presupuesto de modelos 3D para Nerivia (glTF 2.0 / GLB).
+//
+// Formato recomendado para el avatar 3D: glTF 2.0 binario (.glb), con
+// extensiones VRM 1.0 (.vrm) cuando el modelo sea un avatar humanoide.
+// Esta herramienta en Blood no recodifica mallas ni texturas: mide el modelo,
+// compara contra presupuestos ligeros y dice exactamente que sobra. Las
+// recomendaciones de compresion se aplican luego con herramientas externas
+// (por ejemplo gltf-transform) o con el pipeline de la fase de avatares.
+namespace nerivia.model_opt
+
+pub struct Budget {
+    pub name: str
+    pub max_triangles: u64
+    pub max_textures: u64
+    pub max_materials: u64
+    pub max_animations: u64
+    pub max_draw_calls: u64
+    pub max_bytes: u64
+}
+
+pub struct Report {
+    pub profile: str
+    pub bytes: u64
+    pub format: str
+    pub triangles: u64
+    pub vertices: u64
+    pub meshes: u64
+    pub nodes: u64
+    pub materials: u64
+    pub textures: u64
+    pub images: u64
+    pub animations: u64
+    pub draw_calls: u64
+    pub problems: Vec<str>
+}
+
+@derive(std.Json)
+struct GltfAsset {
+    version: str = "2.0"
+}
+
+@derive(std.Json)
+struct GltfAccessor {
+    count: u64 = 0
+}
+
+@derive(std.Json)
+struct GltfPrimitive {
+    attributes: Map<str, u64> = Map.new()
+    indices: Option<u64> = .None
+    mode: u64 = 4
+}
+
+@derive(std.Json)
+struct GltfMesh {
+    primitives: Vec<GltfPrimitive> = Vec.new()
+}
+
+@derive(std.Json)
+struct GltfNode {
+    name: str = ""
+}
+
+@derive(std.Json)
+struct GltfMaterial {
+    name: str = ""
+}
+
+@derive(std.Json)
+struct GltfTexture {
+    source: Option<u64> = .None
+}
+
+@derive(std.Json)
+struct GltfImage {
+    uri: str = ""
+}
+
+@derive(std.Json)
+struct GltfAnimation {
+    name: str = ""
+}
+
+@derive(std.Json)
+struct GltfDoc {
+    asset: GltfAsset = GltfAsset {}
+    accessors: Vec<GltfAccessor> = Vec.new()
+    meshes: Vec<GltfMesh> = Vec.new()
+    nodes: Vec<GltfNode> = Vec.new()
+    materials: Vec<GltfMaterial> = Vec.new()
+    textures: Vec<GltfTexture> = Vec.new()
+    images: Vec<GltfImage> = Vec.new()
+    animations: Vec<GltfAnimation> = Vec.new()
+}
+
+/// Presupuestos pensados para que Nerivia siga siendo ligera en CPU integrada.
+/// `ligero` es el perfil por defecto para escritorio modesto; `movil` deja
+/// margen para Android en el futuro; `escritorio` permite mas detalle.
+pub fn budget_for(profile: str) -> Budget {
+    let p = std.text.ascii_lower_str(profile.trim())
+    if p == "movil" || p == "móvil" {
+        Budget {
+            name: "movil".clone(),
+            max_triangles: 15_000,
+            max_textures: 4,
+            max_materials: 4,
+            max_animations: 1,
+            max_draw_calls: 24,
+            max_bytes: 8 * 1024 * 1024,
+        }
+    } else if p == "escritorio" {
+        Budget {
+            name: "escritorio".clone(),
+            max_triangles: 80_000,
+            max_textures: 12,
+            max_materials: 16,
+            max_animations: 4,
+            max_draw_calls: 96,
+            max_bytes: 40 * 1024 * 1024,
+        }
+    } else {
+        Budget {
+            name: "ligero".clone(),
+            max_triangles: 35_000,
+            max_textures: 6,
+            max_materials: 8,
+            max_animations: 2,
+            max_draw_calls: 48,
+            max_bytes: 15 * 1024 * 1024,
+        }
+    }
+}
+
+fn read_u32_le(b: [u8], off: u64) -> u64 {
+    b[off].to_u64()
+        | (b[off + 1].to_u64() << 8)
+        | (b[off + 2].to_u64() << 16)
+        | (b[off + 3].to_u64() << 24)
+}
+
+pub fn is_glb(b: [u8]) -> bool {
+    b.len() >= 12
+        && b[0] == 103u8
+        && b[1] == 108u8
+        && b[2] == 84u8
+        && b[3] == 70u8
+}
+
+/// Extrae el chunk JSON de un GLB 2.0; `.None` si el contenedor es invalido.
+pub fn extract_glb_json(b: [u8]) -> Option<str> {
+    if !is_glb(b) {
+        return .None
+    }
+    if read_u32_le(b, 4) != 2 {
+        return .None
+    }
+    let total = read_u32_le(b, 8)
+    if total > b.len() || total < 20 {
+        return .None
+    }
+    let chunk_len = read_u32_le(b, 12)
+    let chunk_type = read_u32_le(b, 16)
+    if chunk_type != 0x4E4F534A {
+        return .None
+    }
+    let start: u64 = 20
+    let end = start + chunk_len
+    if end > total || end > b.len() {
+        return .None
+    }
+    let text = std.text.from_utf8_slice(b[start..end]) ?? ""
+    if text.len() == 0 {
+        .None
+    } else {
+        .Some(text)
+    }
+}
+
+fn accessor_count(doc: GltfDoc, index: u64) -> u64 {
+    if index < doc.accessors.len() {
+        let a = doc.accessors.get_cloned(index) ?? GltfAccessor {}
+        a.count
+    } else {
+        0
+    }
+}
+
+fn count_geometry(doc: GltfDoc) -> (u64, u64, u64) {
+    let triangles: u64 = 0
+    let vertices: u64 = 0
+    let draw_calls: u64 = 0
+    for mesh in doc.meshes {
+        for prim in mesh.primitives {
+            draw_calls += 1
+            let pos = prim.attributes.lookup("POSITION") ?? 0
+            let pos_count = accessor_count(doc, pos)
+            vertices += pos_count
+            if prim.mode != 4 {
+                continue
+            }
+            let count = if prim.indices is .Some(idx) {
+                accessor_count(doc, idx)
+            } else {
+                pos_count
+            }
+            triangles += count / 3
+        }
+    }
+    (triangles, vertices, draw_calls)
+}
+
+fn analyze_doc(doc: GltfDoc, bytes: u64, format: str, profile_name: str) -> Report {
+    let budget = budget_for(profile_name)
+    let geom = count_geometry(doc)
+    let triangles = geom.0
+    let vertices = geom.1
+    let draw_calls = geom.2
+    let meshes = doc.meshes.len()
+    let nodes = doc.nodes.len()
+    let materials = doc.materials.len()
+    let textures = doc.textures.len()
+    let images = doc.images.len()
+    let animations = doc.animations.len()
+
+    let problems = Vec.new<str>()
+    if triangles > budget.max_triangles {
+        problems.push("triangulos: ${triangles} > ${budget.max_triangles}")
+    }
+    if textures > budget.max_textures {
+        problems.push("texturas: ${textures} > ${budget.max_textures}")
+    }
+    if materials > budget.max_materials {
+        problems.push("materiales: ${materials} > ${budget.max_materials}")
+    }
+    if animations > budget.max_animations {
+        problems.push("animaciones: ${animations} > ${budget.max_animations}")
+    }
+    if draw_calls > budget.max_draw_calls {
+        problems.push("llamadas de dibujo: ${draw_calls} > ${budget.max_draw_calls}")
+    }
+    if bytes > budget.max_bytes {
+        let mb = bytes / (1024 * 1024)
+        let max_mb = budget.max_bytes / (1024 * 1024)
+        problems.push("tamano: ${mb} MiB > ${max_mb} MiB")
+    }
+
+    Report {
+        profile: budget.name.clone(),
+        bytes,
+        format: format.clone(),
+        triangles,
+        vertices,
+        meshes,
+        nodes,
+        materials,
+        textures,
+        images,
+        animations,
+        draw_calls,
+        problems,
+    }
+}
+
+/// Analiza el JSON de un `.gltf` o el chunk JSON ya extraido de un `.glb`.
+pub fn analyze_gltf_text(text: str, file_bytes: u64, profile: str) -> Report {
+    let doc = match try { std.json.decode<GltfDoc>(text)? } {
+        .Ok(d) => d,
+        .Err(_) => GltfDoc {},
+    }
+    analyze_doc(doc, file_bytes, "gltf".clone(), profile)
+}
+
+/// Analiza bytes de un archivo `.glb` o `.gltf` (detecta el formato).
+pub fn analyze_bytes(data: [u8], profile: str) -> Report {
+    let size = data.len()
+    if is_glb(data) {
+        if extract_glb_json(data) is .Some(text) {
+            let r = analyze_gltf_text(text, size, profile)
+            r.format = "glb".clone()
+            return r
+        }
+        let b = budget_for(profile)
+        let problems = Vec.new<str>()
+        problems.push("GLB invalido o version distinta de glTF 2.0".clone())
+        return Report {
+            profile: b.name,
+            bytes: size,
+            format: "glb".clone(),
+            triangles: 0,
+            vertices: 0,
+            meshes: 0,
+            nodes: 0,
+            materials: 0,
+            textures: 0,
+            images: 0,
+            animations: 0,
+            draw_calls: 0,
+            problems,
+        }
+    }
+    let text = std.text.from_utf8_slice(data) ?? ""
+    let r = analyze_gltf_text(text, size, profile)
+    r.format = "gltf".clone()
+    r
+}
+
+fn push_le32(mut out: std.bytes.Bytes, value: u64) {
+    out.push_u32_le(value.to_u32())
+}
+
+/// Construye un GLB minimo para pruebas y documentacion.
+pub fn make_test_glb(json_text: str) -> Vec<u8> {
+    let json_bytes = std.bytes.of_str(json_text)
+    let padded = std.bytes.Bytes.new()
+    for i in 0..json_bytes.len() {
+        padded.push_byte(json_bytes.get_cloned(i) ?? 0u8)
+    }
+    while padded.len() % 4 != 0 {
+        padded.push_byte(32)
+    }
+    let total: u64 = 12 + 8 + padded.len()
+    let out = std.bytes.Bytes.new()
+    push_le32(mut out, 0x46546C67)
+    push_le32(mut out, 2)
+    push_le32(mut out, total)
+    push_le32(mut out, padded.len())
+    push_le32(mut out, 0x4E4F534A)
+    out.push_bytes(padded.view_of())
+    out.into_vec()
+}
+
+test "presupuestos: movil es mas estricto que ligero y escritorio" {
+    let m = budget_for("movil")
+    let l = budget_for("ligero")
+    let e = budget_for("escritorio")
+    assert m.max_triangles < l.max_triangles
+    assert l.max_triangles < e.max_triangles
+    assert budget_for("raro").name == "ligero"
+}
+
+test "analiza triangulos, atributos y llamadas de dibujo de un gltf" {
+    let json = "{\"asset\":{\"version\":\"2.0\"},\"accessors\":[{\"count\":6},{\"count\":4}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":1},\"indices\":0}]}],\"nodes\":[{\"name\":\"root\"}],\"materials\":[{}],\"textures\":[{}],\"images\":[{}],\"animations\":[]}"
+    let r = analyze_gltf_text(json, 2048, "ligero")
+    assert r.triangles == 2
+    assert r.vertices == 4
+    assert r.meshes == 1
+    assert r.nodes == 1
+    assert r.materials == 1
+    assert r.textures == 1
+    assert r.draw_calls == 1
+    assert r.problems.len() == 0
+}
+
+test "sin indices calcula triangulos con POSITION y detecta excesos" {
+    let json = "{\"accessors\":[{\"count\":120000}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0}}]}],\"textures\":[1,2,3,4,5,6,7],\"animations\":[{},{},{}]}"
+    let r = analyze_gltf_text(json, 20 * 1024 * 1024, "movil")
+    assert r.triangles == 40_000
+    assert r.problems.len() >= 4
+}
+
+test "extrae el JSON de un GLB 2.0 y rechaza basura" {
+    let glb = make_test_glb("{\"asset\":{\"version\":\"2.0\"},\"meshes\":[]}")
+    assert is_glb(glb)
+    let text = extract_glb_json(glb) ?? ""
+    assert text.contains("\"version\"")
+    let r = analyze_bytes(glb, "ligero")
+    assert r.format == "glb"
+    assert r.problems.len() == 0
+    let bad = [0u8, 1u8, 2u8, 3u8]
+    assert !is_glb(bad)
+    assert extract_glb_json(bad).is_none()
+    let broken = analyze_bytes(bad, "ligero")
+    assert broken.problems.len() > 0
+}
+
+test "debug decode gltf" {
+    let json = "{\"asset\":{\"version\":\"2.0\"},\"accessors\":[{\"count\":6},{\"count\":4}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":1},\"indices\":0}]}]}"
+    match try { std.json.decode<GltfDoc>(json)? } {
+        .Ok(d) => { let _ = dbg(d.meshes.len()) },
+        .Err(e) => { let _ = dbg(e.format()) },
+    }
+}

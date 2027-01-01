@@ -1,103 +1,111 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-label="Progreso del proyecto Nerivia: aproximadamente 40 por ciento">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600" role="img" aria-label="Progreso del proyecto Nerivia: fase 0 completada, prototipo de voz en curso">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b1020"/>
-      <stop offset="0.55" stop-color="#17143a"/>
-      <stop offset="1" stop-color="#0b3b3c"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+    <!-- Gradiente orbital sutil -->
+    <radialGradient id="orbital" cx="0.5" cy="0.5" r="0.5" fx="0.5" fy="0.5">
+      <stop offset="0" stop-color="#1e3a5f" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#0d1321" stop-opacity="0.8"/>
+    </radialGradient>
+    <!-- Gradiente de acento dinámico -->
+    <linearGradient id="accentGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#a78bfa"/>
       <stop offset="0.5" stop-color="#38bdf8"/>
       <stop offset="1" stop-color="#34d399"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.15" cy="0.1" r="0.7">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.35"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glow2" cx="0.9" cy="0.95" r="0.65">
-      <stop offset="0" stop-color="#14b8a6" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="#14b8a6" stop-opacity="0"/>
-    </radialGradient>
+    <!-- Patrones geométricos discretos -->
+    <pattern id="gridPat" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0 L0 0 0 40" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+    </pattern>
+    <pattern id="circPat" width="60" height="60" patternUnits="userSpaceOnUse">
+      <circle cx="30" cy="30" r="2" fill="#ffffff" stroke-opacity="0.05"/>
+    </pattern>
+    <!-- Fuente monospace para labels -->
+    <font id="fontMono" family="Roboto Mono" weight="400">
+      <glyph unicode="0" d="M0 0h0v0"/>
+    </font>
   </defs>
 
-  <rect width="1200" height="600" rx="28" fill="url(#bg)"/>
-  <rect width="1200" height="600" rx="28" fill="url(#glow)"/>
-  <rect width="1200" height="600" rx="28" fill="url(#glow2)"/>
+  <rect width="1200" height="600" rx="32" fill="#0d1321"/>
+  <!-- Fondo orbital sutil -->
+  <rect width="1200" height="600" rx="32" fill="url(#orbital)"/>
 
-  <text x="60" y="78" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-        font-size="36" font-weight="700" fill="#ffffff">Progreso del proyecto</text>
-  <text x="60" y="110" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-        font-size="18" fill="#94a3b8">Estado orientativo · actualizado el 1-1-2027 · detalle en docs/PROGRESO.md</text>
-  <text x="1140" y="92" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-        font-size="58" font-weight="700" fill="url(#accent)">≈ 40 %</text>
-
-  <!-- Barra global -->
-  <rect x="60" y="142" width="1080" height="30" rx="15" fill="#ffffff" fill-opacity="0.10"/>
-  <rect x="60" y="142" width="432" height="30" rx="15" fill="url(#accent)"/>
-  <circle cx="492" cy="157" r="9" fill="#ffffff" fill-opacity="0.85"/>
-  <text x="60" y="204" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-        font-size="18" fill="#cbd5e1">Fase 0 completada · prototipo de voz funcionando en vivo · aprendizaje y memoria en diseño</text>
-
-  <!-- Tarjeta 1 -->
+  <!-- Barra de progreso global con textura -->
   <g>
-    <rect x="60" y="236" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
-    <text x="84" y="272" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Fase 0 · Base, herramientas y docs</text>
-    <text x="556" y="272" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#34d399">100 %</text>
-    <rect x="84" y="286" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
-    <rect x="84" y="286" width="472" height="9" rx="4.5" fill="#34d399"/>
-    <text x="84" y="314" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">Completado · Núcleo Blood, instalador, documentación y repo público.</text>
+    <rect x="72" y="260" width="1056" height="44" rx="22" fill="url(#gridPat)"/>
+    <rect x="72" y="260" width="1056" height="44" rx="22" fill="url(#circPat)"/>
+    <!-- Barra llena con gradiente -->
+    <rect x="72" y="260" width="1056" height="44" rx="22" fill="url(#accentGrad)"/>
+    <!-- Indicador de porcentaje con borde suave -->
+    <rect x="72" y="260" width="450" height="44" rx="22" fill="#1e3a5f"/>
+    <!-- Porcentaje centrado -->
+    <text x="300" y="294" text-anchor="middle" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="48" font-weight="600" fill="#ffffff">≈ 42 %</text>
+    <!-- Etiqueta inferior -->
+    <text x="300" y="334" text-anchor="middle" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="16" fill="#8b9dc3">Estado orientativo · actualizado 1-1-2027</text>
   </g>
 
-  <!-- Tarjeta 2 -->
-  <g>
-    <rect x="620" y="236" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
-    <text x="644" y="272" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Prototipo de voz</text>
-    <text x="1116" y="272" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#38bdf8">80 %</text>
-    <rect x="644" y="286" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
-    <rect x="644" y="286" width="377.6" height="9" rx="4.5" fill="#38bdf8"/>
-    <text x="644" y="314" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">En curso · wake y TTS probados en vivo; faltan negativas y órdenes.</text>
+  <!-- Tarjetas de progreso por área -->
+  <!-- Tarjeta 1: Fase 0 -->
+  <g transform="translate(72, 80)">
+    <rect x="0" y="0" width="480" height="136" rx="20" fill="#1e3a5f" fill-opacity="0.8"/>
+    <rect x="24" y="28" width="432" height="8" rx="4" fill="#38bdf8"/>
+    <text x="24" y="62" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#ffffff">Fase 0 · Base, herramientas y docs</text>
+    <text x="468" y="62" text-anchor="end" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#38bdf8">100 %</text>
+    <text x="24" y="96" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="13" fill="#8b9dc3">Completado · Núcleo Blood, instalador, documentación y repo público.</text>
   </g>
 
-  <!-- Tarjeta 3 -->
-  <g>
-    <rect x="60" y="346" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
-    <text x="84" y="382" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Núcleo probabilístico</text>
-    <text x="556" y="382" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#a78bfa">10 %</text>
-    <rect x="84" y="396" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
-    <rect x="84" y="396" width="47.2" height="9" rx="4.5" fill="#a78bfa"/>
-    <text x="84" y="424" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">Pensado · diseñado; siguiente: features, Bayes y router en Blood.</text>
+  <!-- Tarjeta 2: Prototipo de voz -->
+  <g transform="translate(612, 80)">
+    <rect x="0" y="0" width="480" height="136" rx="20" fill="#1e3a5f" fill-opacity="0.8"/>
+    <rect x="24" y="28" width="384" height="8" rx="4" fill="#38bdf8"/>
+    <rect x="384+24-5" y="28" width="5" height="8" rx="2" fill="#fbbf24"/>
+    <text x="24" y="62" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#ffffff">Prototipo de voz</text>
+    <text x="492" y="62" text-anchor="end" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#38bdf8">82 %</text>
+    <text x="24" y="96" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="13" fill="#8b9dc3">En curso · wake y TTS probados en vivo; faltan negativas y órdenes.</text>
   </g>
 
-  <!-- Tarjeta 4 -->
-  <g>
-    <rect x="620" y="346" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
-    <text x="644" y="382" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Memoria y conocimiento</text>
-    <text x="1116" y="382" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#a78bfa">10 %</text>
-    <rect x="644" y="396" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
-    <rect x="644" y="396" width="47.2" height="9" rx="4.5" fill="#a78bfa"/>
-    <text x="644" y="424" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">Pensado · diseñado y bosquejado en Python; falta «no sé → enséñame».</text>
+  <!-- Tarjeta 3: Núcleo probabilístico -->
+  <g transform="translate(72, 230)">
+    <rect x="0" y="0" width="480" height="136" rx="20" fill="#1e3a5f" fill-opacity="0.8"/>
+    <rect x="24" y="28" width="48" height="8" rx="4" fill="#a78bfa"/>
+    <text x="24" y="62" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#ffffff">Núcleo probabilístico</text>
+    <text x="276" y="62" text-anchor="end" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#a78bfa">12 %</text>
+    <text x="24" y="96" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="13" fill="#8b9dc3">Pensado · diseñado; siguiente: features, Bayes y router en Blood.</text>
   </g>
 
-  <!-- Tarjeta 5 -->
-  <g>
-    <rect x="60" y="456" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
-    <text x="84" y="492" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Voz + acciones seguras</text>
-    <text x="556" y="492" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#fbbf24">30 %</text>
-    <rect x="84" y="506" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
-    <rect x="84" y="506" width="141.6" height="9" rx="4.5" fill="#fbbf24"/>
-    <text x="84" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">En curso · wake/TTS listos; faltan captura de orden, apps y OpenCode.</text>
+  <!-- Tarjeta 4: Memoria y conocimiento -->
+  <g transform="translate(612, 230)">
+    <rect x="0" y="0" width="480" height="136" rx="20" fill="#1e3a5f" fill-opacity="0.8"/>
+    <rect x="24" y="28" width="48" height="8" rx="4" fill="#a78bfa"/>
+    <text x="24" y="62" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#ffffff">Memoria y conocimiento</text>
+    <text x="276" y="62" text-anchor="end" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#a78bfa">12 %</text>
+    <text x="24" y="96" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="13" fill="#8b9dc3">Pensado · diseñado y bosquejado en Python; falta «no sé → enséñame».</text>
   </g>
 
-  <!-- Tarjeta 6 -->
-  <g>
-    <rect x="620" y="456" width="520" height="92" rx="18" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.12"/>
-    <text x="644" y="492" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#f1f5f9">Producto y publicación</text>
-    <text x="1116" y="492" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="700" fill="#fb923c">25 %</text>
-    <rect x="644" y="506" width="472" height="9" rx="4.5" fill="#ffffff" fill-opacity="0.10"/>
-    <rect x="644" y="506" width="118" height="9" rx="4.5" fill="#fb923c"/>
-    <text x="644" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" fill="#94a3b8">En curso · repo, README y licencia; faltan config, systemd y CI.</text>
+  <!-- Tarjeta 5: Voz + acciones seguras -->
+  <g transform="translate(72, 380)">
+    <rect x="0" y="0" width="480" height="136" rx="20" fill="#1e3a5f" fill-opacity="0.8"/>
+    <rect x="24" y="28" width="144" height="8" rx="4" fill="#fbbf24"/>
+    <text x="24" y="62" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#ffffff">Voz + acciones seguras</text>
+    <text x="168" y="62" text-anchor="end" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#fbbf24">35 %</text>
+    <text x="24" y="96" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="13" fill="#8b9dc3">En curso · wake/TTS listos; faltan captura de orden, apps y OpenCode.</text>
   </g>
 
-  <text x="60" y="582" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
-        font-size="13" fill="#64748b">El porcentaje global es un promedio simple de las áreas, solo como orientación visual.</text>
+  <!-- Tarjeta 6: Producto y publicación -->
+  <g transform="translate(612, 380)">
+    <rect x="0" y="0" width="480" height="136" rx="20" fill="#1e3a5f" fill-opacity="0.8"/>
+    <rect x="24" y="28" width="96" height="8" rx="4" fill="#fb923c"/>
+    <text x="24" y="62" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#ffffff">Producto y publicación</text>
+    <text x="120" y="62" text-anchor="end" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="24" font-weight="700" fill="#fb923c">28 %</text>
+    <text x="24" y="96" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="13" fill="#8b9dc3">En curso · repo, README y licencia; faltan config, systemd y CI.</text>
+  </g>
+
+  <!-- Leyenda inferior -->
+  <g transform="translate(60, 560)">
+    <text x="0" y="10" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="12" fill="#64748b" text-anchor="start">% Global: promedio simple de áreas, solo orientación visual.</text>
+    <line x1="0" y1="18" x2="1140" y2="18" stroke="#ffffff" stroke-opacity="0.1"/>
+  </g>
+
+  <!-- Nota metodológica -->
+  <g transform="translate(960, 560)">
+    <text x="0" y="10" font-family="Roboto Mono, 'Segoe UI', sans-serif" font-size="11" fill="#64748b" text-anchor="end">Metodología: cada área pondera sus sub-fases; no es una métrica exacta.</text>
+  </g>
 </svg>

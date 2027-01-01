@@ -1,0 +1,101 @@
+// Puente seguro entre Nerivia y OpenCode.
+//
+// Neri no ejecuta shell: construye una lista de argumentos para
+// `opencode run --format json` y la ejecuta solo tras confirmacion explicita
+// (por teclado o clic). Nunca anade `--auto` por defecto.
+namespace nerivia.opencode
+
+pub struct Plan {
+    pub prompt: str
+    pub session: str
+    pub args: Vec<str>
+}
+
+/// Si la frase es una orden del tipo «abre OpenCode y escribe ...», devuelve
+/// solo el texto dictado (el slot `prompt`); si no, devuelve la frase entera.
+pub fn extract_prompt(text: str) -> str {
+    let e = nerivia.intents.demo_engine()
+    if e.match_text(text) is .Some(m) {
+        if m.intent == "abrir_opencode" {
+            return (m.slots.lookup("prompt") ?? "").trim().clone()
+        }
+    }
+    text.trim().clone()
+}
+
+pub fn validate_prompt(prompt: str) -> str {
+    let p = prompt.trim()
+    if p.len() == 0 {
+        return "el texto para OpenCode esta vacio"
+    }
+    if p.len() > 4000 {
+        return "el texto para OpenCode supera 4000 caracteres"
+    }
+    ""
+}
+
+/// Argumentos para el ejecutable `opencode`; nunca incluye `--auto`.
+pub fn build_args(prompt: str, session: str) -> Vec<str> {
+    let args = Vec.new<str>()
+    args.push("run".clone())
+    args.push("--format".clone())
+    args.push("json".clone())
+    if session.trim().len() > 0 {
+        args.push("--session".clone())
+        args.push(session.trim().clone())
+    }
+    args.push("--".clone())
+    args.push(prompt.trim().clone())
+    args
+}
+
+pub fn plan(prompt: str, session: str) -> Plan {
+    let p = prompt.trim().clone()
+    let s = session.trim().clone()
+    Plan {
+        args: build_args(p, s),
+        prompt: p,
+        session: s,
+    }
+}
+
+pub fn has_auto(args: Vec<str>) -> bool {
+    for a in args {
+        if a == "--auto" {
+            return true
+        }
+    }
+    false
+}
+
+test "extrae el texto dictado de una orden de OpenCode" {
+    let text = "Abre OpenCode y escribe una función en Blood que sume dos números"
+    assert extract_prompt(text) == "una función en Blood que sume dos números"
+}
+
+test "una frase cualquiera se usa tal cual como prompt" {
+    assert extract_prompt("  explica este error de compilación  ") == "explica este error de compilación"
+}
+
+test "los argumentos usan json, sesion opcional y nunca --auto" {
+    let a = build_args("hola mundo", "sesion-123")
+    assert a.len() == 7
+    assert (a.get_cloned(0) ?? "") == "run"
+    assert (a.get_cloned(1) ?? "") == "--format"
+    assert (a.get_cloned(2) ?? "") == "json"
+    assert (a.get_cloned(3) ?? "") == "--session"
+    assert (a.get_cloned(4) ?? "") == "sesion-123"
+    assert (a.get_cloned(5) ?? "") == "--"
+    assert (a.get_cloned(6) ?? "") == "hola mundo"
+    assert !has_auto(a)
+    let b = build_args("hola", "")
+    assert b.len() == 5
+    assert !has_auto(b)
+}
+
+test "valida prompts vacios o demasiado largos" {
+    assert validate_prompt("   ").len() > 0
+    assert validate_prompt("hola").len() == 0
+    let huge = "x".repeat(4001)
+    assert validate_prompt(huge).len() > 0
+}
