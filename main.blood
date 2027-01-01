@@ -1,7 +1,7 @@
 namespace nerivia
 
 fn usage() -> str {
-    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia olvidar --confirmar\n"
+    "Uso:\n  nerivia parse \"<frase>\"\n  nerivia say <situacion> [app]\n  nerivia wake \"<texto>\"\n  nerivia config get [key]\n  nerivia config set key value\n  nerivia config show\n  nerivia opencode \"<prompt>\" [session]\n  nerivia run [--verify-model tiny|base|small] [--no-play]\n  nerivia mic\n  nerivia diagnose [--seconds 6] [--verify-model tiny|base|small] [--save ruta.wav]\n  nerivia nucleo \"<frase>\"\n  nerivia chat [\"<frase>\"]\n  nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar|exportar|ruta\n  nerivia conocimiento listar|buscar|ensenar|corregir|borrar|compactar|ruta\n  nerivia perfil mostrar|alias|borrar|ruta\n  nerivia olvidar --confirmar\n"
 }
 
 fn demo_grammar() -> nerivia.nlg.Grammar {
@@ -297,12 +297,33 @@ fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pr
             .Ok(id) => std.sys.Stdio.write_out("borrado ${id} anexado para ${target}\n")?,
             .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
         }
+    } else if sub == "compactar" {
+        let raw_max = args.get_cloned(2) ?? ""
+        let max_ep = std.text.parse_u64(raw_max) ?? u64.MAX
+        let confirmed = false
+        let i: u64 = 3
+        while i < args.len() {
+            if (args.get_cloned(i) ?? "") == "--confirmar" {
+                confirmed = true
+            }
+            i += 1
+        }
+        if raw_max.len() == 0 || max_ep == u64.MAX {
+            std.sys.Stdio.eprintln("uso: nerivia memoria compactar <max_episodios> --confirmar")
+        } else if !confirmed {
+            std.sys.Stdio.write_out("Esto descarta episodios antiguos y conserva hechos, correcciones y borrados.\nEjecuta: nerivia memoria compactar ${max_ep} --confirmar\n")?
+        } else {
+            match store.compact(max_ep) {
+                .Ok(n) => std.sys.Stdio.write_out("compactado: ${n} episodio(s) descartado(s)\n")?,
+                .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+            }
+        }
     } else if sub == "exportar" {
         if std.sys.Fs.exists(store.path) ?? false {
             std.sys.Stdio.write_out(std.sys.Fs.read_text(store.path) ?? "")?
         }
     } else {
-        std.sys.Stdio.eprintln("uso: nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta")
+        std.sys.Stdio.eprintln("uso: nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|compactar <max_episodios> --confirmar|exportar|ruta")
     }
 }
 
@@ -377,8 +398,25 @@ fn run_conocimiento(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.s
             .Ok(id) => std.sys.Stdio.write_out("borrado ${id} anexado para ${target}\n")?,
             .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
         }
+    } else if sub == "compactar" {
+        let confirmed = false
+        let i: u64 = 2
+        while i < args.len() {
+            if (args.get_cloned(i) ?? "") == "--confirmar" {
+                confirmed = true
+            }
+            i += 1
+        }
+        if !confirmed {
+            std.sys.Stdio.write_out("Esto deja solo los hechos vigentes y descarta historial de correcciones/borrados.\nEjecuta: nerivia conocimiento compactar --confirmar\n")?
+        } else {
+            match store.compact() {
+                .Ok(n) => std.sys.Stdio.write_out("compactado: ${n} linea(s) descartada(s)\n")?,
+                .Err(e) => std.sys.Stdio.eprintln("error: ${e}"),
+            }
+        }
     } else {
-        std.sys.Stdio.eprintln("uso: nerivia conocimiento listar|buscar|ensenar \"<pregunta>\" \"<respuesta>\"|corregir <id> --campo answer|question --valor <texto>|borrar <id>|ruta")
+        std.sys.Stdio.eprintln("uso: nerivia conocimiento listar|buscar|ensenar \"<pregunta>\" \"<respuesta>\"|corregir <id> --campo answer|question --valor <texto>|borrar <id>|compactar --confirmar|ruta")
     }
 }
 
@@ -424,7 +462,7 @@ fn run_perfil(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pro
 }
 
 
-fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+fn run_olvidar(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let confirmed = false
     let i: u64 = 1
     while i < args.len() {

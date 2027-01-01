@@ -297,7 +297,8 @@ blood run -- opencode "explica este error de compilación"
 - [x] **«No sé → enséñame»** — `knowledge.jsonl` con permisos `600`, flujo en el chat y recuperación entre procesos (ver [docs/CONOCIMIENTO.md](docs/CONOCIMIENTO.md)).
 - [x] **Perfil y alias de apps** — `profile.json` con permisos `600`, flujo «¿Qué aplicación es?» y resolución de alias (ver [docs/PERFIL.md](docs/PERFIL.md)).
 - [x] **Corrección y olvido** — corrección/borrado append-only de conocimiento y borrado total confirmado de memoria, conocimiento y perfil.
-- [ ] **Olvido por antigüedad** — límite de episodios, compactación y poda de baja importancia.
+- [x] **Compactación explícita** — `memoria compactar <N>` y `conocimiento compactar` con `--confirmar`, atómicos y con permisos `600`.
+- [ ] **Olvido automático por antigüedad** — poda por fecha/baja importancia y política de retención automática.
 - [ ] **Producto** — servicio systemd de usuario y CI.
 
 Detalle y criterio de terminado por tarea en

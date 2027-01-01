@@ -210,13 +210,18 @@ fn pad3(n: u64) -> str {
 }
 
 fn next_id(records: Vec<Registro>, tipo: str) -> str {
-    let count: u64 = 0
+    let prefix = prefix_for(tipo)
+    let max: u64 = 0
     for r in records.view_of() {
-        if r.tipo == tipo {
-            count += 1
+        let parts = r.id.split("_")
+        if parts.len() == 2 && (parts.get_cloned(0) ?? "") == prefix {
+            let num = std.text.parse_u64(parts.get_cloned(1) ?? "") ?? 0
+            if num > max {
+                max = num
+            }
         }
     }
-    "${prefix_for(tipo)}_${pad3(count + 1)}"
+    "${prefix}_${pad3(max + 1)}"
 }
 
 fn nueva_linea(s: Store, r: Registro) -> Result<(), str> needs { std.sys.Fs } {
@@ -230,6 +235,45 @@ fn nueva_linea(s: Store, r: Registro) -> Result<(), str> needs { std.sys.Fs } {
     match try { write_private(s.path, "${prev}${sep}${line}\n")? } {
         .Ok(_) => .Ok(()),
         .Err(e) => .Err("no se pudo escribir la memoria: ${e}"),
+    }
+}
+
+/// Compactacion explicita: reescribe la memoria conservando todos los
+/// hechos, pesos, correcciones y borrados, pero solo los ultimos
+/// `max_episodes` episodios. Devuelve cuantos episodios se descartaron. Es la
+/// unica reescritura que no es append-only (aparte de `wipe`); se usa para
+/// olvido por antiguedad/litmo de tamano. Mantiene permisos 600.
+pub fn Store.compact(s: Store, max_episodes: u64) -> Result<u64, str> needs { std.sys.Fs } {
+    let records = s.load()
+    let total_episodes: u64 = 0
+    for r in records.view_of() {
+        if r.tipo == "episodio" {
+            total_episodes += 1
+        }
+    }
+    if total_episodes <= max_episodes {
+        return .Ok(0)
+    }
+    let keep_from = total_episodes - max_episodes
+    let out = Vec.new<str>()
+    let seen: u64 = 0
+    for r in records.view_of() {
+        if r.tipo == "episodio" {
+            seen += 1
+            if seen > keep_from {
+                out.push(std.json.encode(r.clone()))
+            }
+        } else {
+            out.push(std.json.encode(r.clone()))
+        }
+    }
+    let body = ""
+    for line in out.view_of() {
+        body = "${body}${line}\n"
+    }
+    match try { write_private(s.path, body)? } {
+        .Ok(_) => .Ok(total_episodes - max_episodes),
+        .Err(e) => .Err("no se pudo compactar la memoria: ${e}"),
     }
 }
 
@@ -491,4 +535,45 @@ test "valida write_mode, propietario y campos obligatorios" {
     let sin_ts = r.clone()
     sin_ts.timestamp = "ayer"
     assert validate(sin_ts) != ""
+}
+
+test "compacta episodios viejos y conserva hechos, permisos e ids unicos" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-memoria")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/memoria.jsonl")
+        assert s.ensure().is_ok()
+        let tags = Vec.new<str>()
+        let _ = s.add_episode("2027-01-01T10:00:00-03:00", "uno", "", "", 0.9, 1.0, tags.clone())
+        let _ = s.add_episode("2027-01-01T10:01:00-03:00", "dos", "", "", 0.9, 1.0, tags.clone())
+        let _ = s.add_episode("2027-01-01T10:02:00-03:00", "tres", "", "", 0.9, 1.0, tags.clone())
+        let _ = s.add_fact("2027-01-01T10:03:00-03:00", "navegador", "firefox", "usuario_enseno", 0.99, tags.clone())
+        assert s.compact(5).is_ok()
+        assert s.load().len() == 4
+        let dropped = match s.compact(1) {
+            .Ok(v) => v,
+            .Err(_) => 99,
+        }
+        assert dropped == 2
+        let eff = s.effective()
+        assert eff.len() == 2
+        let mut_text = ""
+        for r in eff.view_of() {
+            if r.tipo == "episodio" {
+                mut_text = r.texto.clone()
+            }
+        }
+        assert mut_text == "tres"
+        assert nerivia.memoria_disco.is_private(s.path)
+        let next = match s.add_episode("2027-01-01T10:04:00-03:00", "cuatro", "", "", 0.9, 1.0, tags) {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert next == "ep_004"
+        assert s.compact(1).is_ok()
+        assert s.load().len() == 2
+        tmp.close()?
+    }
 }

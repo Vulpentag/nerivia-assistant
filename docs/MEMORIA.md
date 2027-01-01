@@ -65,6 +65,7 @@ blood run -- memoria hecho "navegador_preferido" "firefox"
 blood run -- memoria episodio "Abre Firefox, por favor" abrir_app firefox
 blood run -- memoria corregir hecho_001 --campo valor --valor librewolf
 blood run -- memoria borrar hecho_002
+blood run -- memoria compactar 100 --confirmar
 blood run -- memoria exportar
 blood run -- memoria ruta
 ```
@@ -72,6 +73,13 @@ blood run -- memoria ruta
 Campos corregibles: `valor`, `clave`, `texto`, `app`, `intencion`, `fuente`.
 Un registro borrado no se puede corregir; un `id` inexistente o un campo
 desconocido devuelven error sin escribir nada.
+
+`compactar <max_episodios> --confirmar` es una compactación explícita: reescribe
+`memoria.jsonl` de forma atómica con permisos `600`, conserva todos los hechos,
+pesos, correcciones y borrados, y descarta solo los episodios más antiguos
+hasta dejar los últimos `max_episodios`. Los ids nuevos usan el sufijo máximo
+existente + 1, así que no colisionan después de compactar. Sin `--confirmar`
+solo muestra el aviso.
 
 ## Cómo se conecta al núcleo
 
@@ -92,8 +100,10 @@ desconocido devuelven error sin escribir nada.
 - El perfil (`profile.json`) y los alias de apps viven en un archivo aparte,
   documentado en [PERFIL.md](PERFIL.md); el conocimiento enseñado de hechos
   vive en `knowledge.jsonl` ([CONOCIMIENTO.md](CONOCIMIENTO.md)).
-- No hay olvido por límite de episodios o antigüedad ni compactación del
-  JSONL; el borrado es lógico (tombstone) y el historial permanece.
+- El olvido por antigüedad es manual: `nerivia memoria compactar N --confirmar`
+  limita episodios; no hay disparo automático por fecha ni poda por baja
+  importancia, y las correcciones/borrados siguen siendo lógicos (tombstone)
+  hasta usar `olvidar --confirmar` (borrado físico total).
 - La recuperación desde disco es por subcadena/palabras, no semántica como en
   RAM; no hay todavía índice SQLite ni carga incremental en sesiones largas
   (los recuerdos se cargan al conectar).
@@ -113,6 +123,7 @@ sobrescritura, corrección de campo, borrado lógico, rechazo de `write_mode`
 inválido y búsqueda normalizada. `src/nucleo.blood` y `src/chat.blood` añaden
 pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
 correlativos, no guardar crisis y recordar un episodio tras reiniciar la
-sesión. `blood test` ejecuta todo junto (**108 pruebas**), incluyendo
-`src/knowledge.blood`, `src/profile.blood` y los flujos de enseñanza y alias en
-`src/chat.blood`.
+sesión. `src/memoria_disco.blood` cubre la compactación de episodios, la
+conservación de hechos, permisos `600` e ids únicos tras compactar. `blood test`
+ejecuta todo junto (**110 pruebas**), incluyendo `src/knowledge.blood`,
+`src/profile.blood` y los flujos de enseñanza y alias en `src/chat.blood`.

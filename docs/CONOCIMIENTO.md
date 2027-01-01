@@ -89,6 +89,7 @@ blood run -- conocimiento ensenar "¿Quién descubrió América?" "Cristóbal Co
 blood run -- conocimiento corregir k_001 --campo answer --valor "Cristóbal Colón"
 blood run -- conocimiento corregir k_001 --campo question --valor "¿Quién llegó a América en 1492?"
 blood run -- conocimiento borrar k_001
+blood run -- conocimiento compactar --confirmar
 blood run -- conocimiento ruta
 ```
 
@@ -135,7 +136,7 @@ corrección de respuesta y pregunta, borrado lógico, rechazo de ids inválidos,
 historial intacto y nueva enseñanza tras borrar. `src/chat.blood` cubre el
 flujo completo, la pregunta factual que cae en charla, las preguntas sociales,
 la cancelación, la prioridad de crisis durante una enseñanza pendiente y la
-recuperación del hecho. `blood test` ejecuta todo junto (**108 pruebas**).
+recuperación del hecho. `blood test` ejecuta todo junto (**110 pruebas**).
 
 ## Límites actuales
 
@@ -143,8 +144,8 @@ recuperación del hecho. `blood test` ejecuta todo junto (**108 pruebas**).
   guardan aparte en `profile.json` y los ejemplos de órdenes aún no existen.
 - La corrección/olvido de un hecho concreto desde el chat solo aplica al
   último hecho enseñado respondido en la misma sesión; tras reiniciar hay que
-  usar la CLI con el id o volver a preguntar. No hay compactación del
-  historial.
+  usar la CLI con el id o volver a preguntar. La compactación es manual
+  (`conocimiento compactar --confirmar`) y descarta el historial de cambios.
 - Si la misma pregunta vigente ya existe con otra respuesta, `ensenar` la
   rechaza; hay que corregirla con `conocimiento corregir`.
 - `uses` no se incrementa y no hay olvido por antigüedad ni límite de tamaño.

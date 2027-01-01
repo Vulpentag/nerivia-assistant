@@ -383,6 +383,27 @@ pub fn Store.teach(s: Store, ts: str, question: str, answer: str) -> Result<str,
     }
 }
 
+/// Compactacion explicita: reescribe `knowledge.jsonl` con solo los hechos
+/// vigentes (aplicando correcciones y descartando tombstones e historial).
+/// Conserva los ids originales y los permisos 600. Es opt-in; las operaciones
+/// normales siguen siendo append-only.
+pub fn Store.compact(s: Store) -> Result<u64, str> needs { std.sys.Fs } {
+    let raw = s.load()
+    let active = effective(raw.clone())
+    let body = ""
+    let kept: u64 = 0
+    for e in active.view_of() {
+        if e.kind == "hecho" {
+            body = "${body}${std.json.encode(e.clone())}\n"
+            kept += 1
+        }
+    }
+    match try { write_private(s.path, body)? } {
+        .Ok(_) => .Ok(raw.len() - kept),
+        .Err(err) => .Err("no se pudo compactar el conocimiento: ${err}"),
+    }
+}
+
 /// Busca primero por pregunta normalizada exacta y, si no, por coseno del
 /// vector hash con umbral alto. No generaliza a preguntas lejanas.
 pub fn lookup(entries: Vec<Entry>, question: str) -> Option<Entry> {
@@ -537,6 +558,39 @@ test "corrige y borra un hecho con lineas nuevas sin perder historial" {
         assert again == "k_005"
         let found3 = s.find("cual es la capital de italia") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
         assert found3.answer == "Roma"
+        tmp.close()?
+    }
+}
+
+test "compacta conocimiento conservando solo hechos vigentes" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-conocimiento")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let s = Store.at("${tmp.path()}/knowledge.jsonl")
+        assert s.ensure().is_ok()
+        let _ = s.teach("2027-01-01T10:00:00-03:00", "¿Cual es la capital de Francia?", "Lyon")
+        let _ = s.teach("2027-01-01T10:01:00-03:00", "¿Cual es la capital de Chile?", "Santiago")
+        let _ = s.correct("2027-01-01T10:02:00-03:00", "k_001", "answer", "Paris")
+        let _ = s.erase("2027-01-01T10:03:00-03:00", "k_002")
+        assert s.load().len() == 4
+        let dropped = match s.compact() {
+            .Ok(v) => v,
+            .Err(_) => 99,
+        }
+        assert dropped == 3
+        assert s.load().len() == 1
+        assert nerivia.memoria_disco.is_private(s.path)
+        let found = s.find("cual es la capital de francia") ?? Entry { id: "", kind: "", question: "", question_norm: "", answer: "", source: "", ts: "" }
+        assert found.id == "k_001"
+        assert found.answer == "Paris"
+        assert s.find("cual es la capital de chile").is_none()
+        let again = match s.teach("2027-01-01T10:04:00-03:00", "¿Cual es la capital de Chile?", "Santiago") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert again == "k_002"
         tmp.close()?
     }
 }

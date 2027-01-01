@@ -54,7 +54,7 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | **Total en módulos del núcleo** | | **53** |
 
 Con las pruebas que ya existían y las de memoria persistente, `blood test`
-suma **108 pruebas** en verde
+suma **110 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -107,8 +107,9 @@ línea con `Nucleo.corregir` sigue viviendo solo en RAM.
   ver [MEMORIA.md](MEMORIA.md)). Carga los registros vigentes al arrancar y
   guarda cada turno normal; la recuperación persistida es por palabras, no
   semántica. `Nucleo.new()` sin conectar sigue siendo solo RAM. No hay todavía
-  perfil (`profile.json`), conocimiento enseñado, olvido por antigüedad ni
-  compactación; el decaimiento solo reduce la relevancia al consultar.
+  perfil (`profile.json`), conocimiento enseñado, compactación automática ni
+  poda por antigüedad; el decaimiento solo reduce la relevancia al consultar.
+  La compactación de episodios es explícita por CLI.
 - **Pesos del router fijos**: no se ajustan con recompensas del usuario.
   Tampoco hay todavía pesos aprendidos de respuestas (bandido/Thompson) en
   Blood; siguen en el boceto Python `prototipo/nerivia_mono.py`.
@@ -142,8 +143,9 @@ línea con `Nucleo.corregir` sigue viviendo solo en RAM.
 1. Ampliar la semilla con frases reales y balancear clases; calibrar
    `CONF_MIN`/`MARGIN_MIN` con un corpus pequeño y un flujo de confirmación
    que espere respuesta antes de actuar.
-2. Añadir corrección/olvido de conocimiento, borrado total, olvido por
-   antigüedad y búsqueda semántica sobre el JSONL (o índice reconstruible).
+2. Añadir enseñanza de órdenes seguras y búsqueda semántica sobre el JSONL (o
+   índice reconstruible). La corrección/olvido de conocimiento, el borrado
+   total y la compactación explícita ya existen.
 3. Conectar `nucleo.respond` al helper de voz y medir latencia real,
    manteniendo la red de crisis antes que cualquier otro experto.
 
