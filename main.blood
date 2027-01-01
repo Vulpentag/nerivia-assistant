@@ -307,8 +307,18 @@ fn run_memoria(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Pr
 }
 
 
-fn run_chat(args: Vec<str>) -> () needs { std.sys.Stdio } fails { std.sys.IoError } {
+fn run_chat(args: Vec<str>) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
     let s = nerivia.chat.Session.new()
+    let store = open_memory_store()
+    let ensured = store.ensure()
+    if ensured.is_err() {
+        let msg = match ensured {
+            .Ok(_) => "",
+            .Err(e) => e,
+        }
+        std.sys.Stdio.eprintln("aviso: memoria no disponible: ${msg}")
+    }
+    s.connect(store)
     std.sys.Stdio.write_out("${nerivia.chat.WELCOME}\n")?
     let phrase = join_from(args, 1)
     if phrase.len() > 0 {
@@ -354,7 +364,17 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
         }
     } else if cmd == "nucleo" {
         let text = join_from(args, 1)
+        let store = open_memory_store()
+        let ensured = store.ensure()
+        if ensured.is_err() {
+            let msg = match ensured {
+                .Ok(_) => "",
+                .Err(e) => e,
+            }
+            std.sys.Stdio.eprintln("aviso: memoria no disponible: ${msg}")
+        }
         let n = nerivia.nucleo.Nucleo.new()
+        n.connect(store)
         let t = n.respond(text, 1_700_000_000)
         std.sys.Stdio.write_out("texto: ${t.normalized}\n")?
         std.sys.Stdio.write_out("plantilla: ${t.template}\n")?
@@ -370,6 +390,13 @@ pub fn main() needs { std.sys.Stdio, std.sys.Env, std.sys.Process, std.sys.Fs } 
             std.sys.Stdio.write_out("confirmacion: si\n")?
         }
         std.sys.Stdio.write_out("respuesta: ${t.response}\n")?
+        let saved = n.save_turn(t, now_iso())
+        match saved {
+            .Ok(id) => if id.len() > 0 {
+                std.sys.Stdio.write_out("guardado: ${id}\n")?
+            },
+            .Err(e) => std.sys.Stdio.eprintln("aviso: no se guardo el episodio: ${e}"),
+        }
     } else if cmd == "chat" {
         run_chat(args)?
     } else if cmd == "memoria" {

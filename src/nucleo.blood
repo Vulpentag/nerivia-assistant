@@ -29,6 +29,8 @@ pub struct Nucleo {
     pub nb: nerivia.classifier.NaiveBayes
     pub memory: nerivia.memoria.Memory
     pub crisis: nerivia.crisis.Guard
+    pub notes: Vec<nerivia.memoria_disco.Registro>
+    pub store: Option<nerivia.memoria_disco.Store>
     pub turns: u64
 }
 
@@ -68,8 +70,68 @@ pub fn Nucleo.new() -> Nucleo {
         nb,
         memory: nerivia.memoria.Memory.new(),
         crisis: nerivia.crisis.Guard.new(),
+        notes: Vec.new<nerivia.memoria_disco.Registro>(),
+        store: .None,
         turns: 0,
     }
+}
+
+/// Conecta el nucleo al almacen JSONL: carga los registros vigentes para
+/// recordar hechos/episodios y guarda a partir de ahora cada turno normal.
+pub fn Nucleo.connect(mut n: Nucleo, store: nerivia.memoria_disco.Store) needs { std.sys.Fs } {
+    let loaded = store.effective()
+    n.notes = Vec.new<nerivia.memoria_disco.Registro>()
+    for r in loaded.view_of() {
+        n.notes.push(r.clone())
+    }
+    n.store = .Some(store.clone())
+}
+
+fn stopword(w: str) -> bool {
+    w == "que" || w == "los" || w == "las" || w == "del" || w == "por" || w == "para" || w == "con" || w == "una" || w == "uno" || w == "unos" || w == "unas" || w == "como" || w == "cuando" || w == "donde" || w == "recuerdas" || w == "recordas" || w == "ayer" || w == "antes" || w == "ultima" || w == "vez" || w == "dime" || w == "sobre" || w == "habia" || w == "hablamos" || w == "dijiste" || w == "dije" || w == "memoria" || w == "olvida" || w == "olvidar" || w == "pasado" || w == "favor" || w == "hola" || w == "oye" || w == "neri" || w == "sabes" || w == "cual" || w == "mi" || w == "mis" || w == "tu" || w == "tus"
+}
+
+fn note_text(r: nerivia.memoria_disco.Registro) -> str {
+    if r.tipo == "episodio" {
+        r.texto.clone()
+    } else if r.tipo == "hecho" {
+        "${r.clave} = ${r.valor}"
+    } else if r.tipo == "peso_aprendido" {
+        "peso ${r.clave} = ${r.valor}"
+    } else {
+        r.texto.clone()
+    }
+}
+
+/// Busca un registro persistente por palabras utiles (sin stopwords).
+fn find_note(notes: Vec<nerivia.memoria_disco.Registro>, query: str) -> Option<nerivia.memoria_disco.Registro> {
+    let q = nerivia.intents.normalize(query)
+    if q.len() == 0 {
+        return .None
+    }
+    for r in notes.view_of() {
+        let hay = "${nerivia.intents.normalize(r.texto)} ${nerivia.intents.normalize(r.clave)} ${nerivia.intents.normalize(r.valor)}"
+        for w in q.split(" ") {
+            if w.len() >= 3 && !stopword(w.clone()) && hay.contains(w) {
+                return .Some(r.clone())
+            }
+        }
+    }
+    .None
+}
+
+/// Guarda el turno como episodio en el JSONL si el nucleo esta conectado.
+/// Los turnos de crisis no se persisten. Devuelve "" si no habia almacen.
+pub fn Nucleo.save_turn(n: Nucleo, t: Turno, timestamp: str) -> Result<str, str> needs { std.sys.Fs } {
+    if n.store is .Some(store) {
+        if t.expert == "crisis" {
+            return .Ok("")
+        }
+        let tags = Vec.new<str>()
+        tags.push(t.expert.clone())
+        return store.add_episode(timestamp, t.text, t.intent, t.slot, t.expert_confidence, 1.0, tags)
+    }
+    .Ok("")
 }
 
 /// Corrige/aprende en linea: suma un ejemplo etiquetado al clasificador.
@@ -143,11 +205,14 @@ pub fn Nucleo.respond(mut n: Nucleo, text: str, now: i64) -> Turno {
         nerivia.reflection.respond(text, n.turns)
     } else if dec.expert == "memoria" {
         let hits = n.memory.retrieve(text, now, 3, 0.12)
-        if hits.len() == 0 {
-            "No tengo registro de eso."
-        } else {
+        if hits.len() > 0 {
             let h = hits.get_cloned(0) ?? nerivia.memoria.Hit { id: 0, score: 0.0, text: "", kind: "" }
             "Recuerdo: ${h.text} (${h.kind})."
+        } else if find_note(n.notes, text) is .Some(r) {
+            let resumen = note_text(r.clone())
+            "Recuerdo: ${resumen} (${r.tipo})."
+        } else {
+            "No tengo registro de eso."
         }
     } else if ev.order_verb {
         "No entendi la orden. ¿Puedes repetirla?"
@@ -302,4 +367,80 @@ test "la semilla generada cubre variantes de las plantillas" {
     assert t.template == "abrir_app"
     assert t.slot == "calculadora"
     assert t.expert == "orden"
+}
+
+test "el nucleo conectado recuerda un hecho persistido" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-nucleo")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let store = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert store.ensure().is_ok()
+        let tags = Vec.new<str>()
+        let id = match store.add_fact("2027-01-01T10:05:00-03:00", "navegador_preferido", "firefox", "usuario_enseno", 0.99, tags) {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert id == "hecho_001"
+        let n = Nucleo.new()
+        n.connect(store)
+        let t = n.respond("recuerdas mi navegador preferido", 1_700_200_000)
+        assert t.expert == "memoria"
+        assert t.response.contains("navegador_preferido = firefox")
+        tmp.close()?
+    }
+}
+
+test "el nucleo conectado guarda el turno como episodio" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-nucleo")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let store = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert store.ensure().is_ok()
+        let n = Nucleo.new()
+        n.connect(store)
+        let t = n.respond("Abre Firefox, por favor", 1_700_200_000)
+        let saved = match n.save_turn(t, "2027-01-01T10:10:00-03:00") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert saved == "ep_001"
+        assert store.effective().len() == 1
+        let rec = store.effective().get_cloned(0) ?? nerivia.memoria_disco.Registro { id: "", tipo: "", timestamp: "" }
+        assert rec.texto == "Abre Firefox, por favor"
+        assert rec.intencion == "abrir_app"
+        assert rec.app == "firefox"
+        // Un segundo turno nuevo no reutiliza el id.
+        let t2 = n.respond("hola mundo", 1_700_200_060)
+        let saved2 = match n.save_turn(t2, "2027-01-01T10:11:00-03:00") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert saved2 == "ep_002"
+        tmp.close()?
+    }
+}
+
+test "los turnos de crisis no se guardan en JSONL" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-nucleo")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let store = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert store.ensure().is_ok()
+        let n = Nucleo.new()
+        n.connect(store)
+        let t = n.respond("Me quiero morir", 1_700_200_000)
+        let saved = match n.save_turn(t, "2027-01-01T10:12:00-03:00") {
+            .Ok(v) => v,
+            .Err(_) => "",
+        }
+        assert saved == ""
+        assert store.effective().len() == 0
+        tmp.close()?
+    }
 }

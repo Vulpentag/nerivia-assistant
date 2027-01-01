@@ -36,7 +36,7 @@ peticiones de red, no guarda datos al recargar y no envía nada a ningún sitio.
 |---|---|
 | `src/nucleo.blood`: features, Bayes, router, ELIZA, memoria RAM | Respuestas simuladas con reglas JS |
 | `src/chat.blood`: sesión, historial y comandos | Historial que se pierde al recargar |
-| `src/memoria_disco.blood`: JSONL persistente y permisos 600 | No lee ni escribe la memoria local |
+| `src/memoria_disco.blood`: JSONL persistente y permisos 600, conectado al chat de CLI | No lee ni escribe la memoria local |
 
 El prototipo de terminal en Blood ya existe y es real:
 
@@ -44,6 +44,9 @@ El prototipo de terminal en Blood ya existe y es real:
 blood run -- chat "Abre Firefox, por favor"
 printf 'Abre Firefox, por favor\nMe siento cansado\n/salir\n' | blood run -- chat
 ```
+
+Ese chat de terminal guarda los turnos en `~/.local/share/nerivia/memoria.jsonl`
+(salvo los de crisis) y los recupera en la siguiente ejecución.
 
 ## Límites conocidos
 

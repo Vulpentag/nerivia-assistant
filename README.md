@@ -58,16 +58,17 @@ borrar.
 - 🧩 **Núcleo en Blood:** intenciones, respuestas, wake y voz. `blood
   check` y `blood test` en verde.
 - 🧠 **Prototipo de núcleo en Blood:** features con hash, Naive Bayes online,
-  router de especialistas, charla reflexiva y memoria episódica en RAM. Es
-  verde y honesto: faltan pesos aprendidos e integración con voz (ver
-  [docs/NUCLEO.md](docs/NUCLEO.md)).
+  router de especialistas, charla reflexiva, red de seguridad de crisis y
+  memoria episódica en RAM. Es verde y honesto: faltan pesos aprendidos e
+  integración con voz (ver [docs/NUCLEO.md](docs/NUCLEO.md)).
 - 🗃️ **Memoria persistente JSONL:** `memoria.jsonl` + `memoria.schema.json`
   con permisos `600`, correcciones y borrado append-only, y comandos
   explícitos de usuario (`memoria listar|buscar|hecho|corregir|borrar`). El
-  núcleo todavía no la lee automáticamente (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
+  núcleo y el chat de CLI ya la conectan: recuerdan hechos/episodios y guardan
+  cada turno normal salvo crisis (ver [docs/MEMORIA.md](docs/MEMORIA.md)).
 - 💬 **Chat de terminal en Blood y maqueta gráfica:** `nerivia chat` mantiene
-  historial y comandos locales; `prototipo/chat/index.html` valida la interfaz
-  visual del chat sin red (ver [docs/CHAT-UI.md](docs/CHAT-UI.md)).
+  historial, comandos locales y memoria JSONL; `prototipo/chat/index.html`
+  valida la interfaz visual del chat sin red (ver [docs/CHAT-UI.md](docs/CHAT-UI.md)).
 - 🎛️ **Experimento gestual:** documentado y aislado, apagado por defecto.
 
 La guía de avance para continuar el proyecto está en

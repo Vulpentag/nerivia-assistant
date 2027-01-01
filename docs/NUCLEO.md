@@ -7,7 +7,8 @@
 
 Este documento describe lo que **ya existe y se ejecuta** del núcleo
 probabilístico de Nerivia: features de texto, Naive Bayes online, router de
-especialistas, charla reflexiva y memoria episódica en RAM. El diseño
+especialistas, charla reflexiva, red de crisis y memoria (RAM + JSONL cuando
+la CLI lo conecta). El diseño
 completo —incluido lo que falta— está en [DISENO.md](DISENO.md) (§7) y
 [MATEMATICAS.md](MATEMATICAS.md).
 
@@ -32,8 +33,9 @@ Un turno de prueba entra como texto y sale con:
    sé» honesto.
 6. **Aprendizaje en línea**: `Nucleo.corregir(texto, intencion)` suma un
    ejemplo etiquetado; el siguiente turno ya usa el conteo actualizado.
-7. **Registro**: cada turno se guarda como episodio en memoria (solo RAM),
-   salvo los turnos de crisis.
+7. **Registro**: cada turno normal se guarda como episodio en memoria RAM y,
+   si el núcleo está conectado al JSONL (CLI `nucleo` y `chat`), también como
+   línea `episodio` en `memoria.jsonl`. Los turnos de crisis no se guardan.
 
 Todo es local, determinista y sin nube, LLM ni GPU.
 
@@ -48,11 +50,11 @@ Todo es local, determinista y sin nube, LLM ni GPU.
 | `src/reflection.blood` | Reglas ELIZA, reflejo de pronombres, honestidad | 4 |
 | `src/memoria.blood` | Episodios, relevancia con decaimiento, top-k | 4 |
 | `src/crisis.blood` | Red de seguridad de crisis, estado de sesión, frases hechas | 5 |
-| `src/nucleo.blood` | Integración del turno, semilla NB, confirmación, crisis | 15 |
-| **Total en módulos del núcleo** | | **50** |
+| `src/nucleo.blood` | Turno, semilla NB, confirmación, crisis, conexión JSONL | 18 |
+| **Total en módulos del núcleo** | | **53** |
 
-Con las pruebas que ya existían y las 4 de memoria persistente, `blood test`
-suma **85 pruebas** en verde
+Con las pruebas que ya existían y las de memoria persistente, `blood test`
+suma **89 pruebas** en verde
 (el conteo exacto lo imprime `blood test`).
 
 ## Uso
@@ -77,8 +79,10 @@ experto: orden (0.9945...)
 respuesta: Vale, abriendo firefox.
 ```
 
-La CLI crea un núcleo nuevo en cada ejecución: la memoria y lo aprendido en
-línea **no se guardan entre invocaciones** todavía.
+La CLI crea un núcleo nuevo en cada ejecución, pero lo conecta a
+`memoria.jsonl`: los episodios y hechos vigentes se recuperan entre
+invocaciones (`guardado: ep_00N` al final de la salida) y lo aprendido en
+línea con `Nucleo.corregir` sigue viviendo solo en RAM.
 
 ## Algoritmos concretos
 
@@ -98,12 +102,13 @@ línea **no se guardan entre invocaciones** todavía.
 
 ## Límites conocidos (honestidad)
 
-- **Memoria del núcleo en RAM**: ya existe un almacén JSONL persistente con
-  permisos `600`, correcciones y borrado append-only en
-  `src/memoria_disco.blood` (ver [MEMORIA.md](MEMORIA.md)), pero
-  `nucleo.respond` todavía no lo lee ni escribe. Tampoco hay olvido por
-  límite de episodios o antigüedad; el decaimiento solo reduce la relevancia
-  al consultar.
+- **Memoria persistente conectada, con límites**: la CLI conecta el núcleo al
+  JSONL (`memoria.jsonl`, permisos `600`, correcciones y borrado append-only;
+  ver [MEMORIA.md](MEMORIA.md)). Carga los registros vigentes al arrancar y
+  guarda cada turno normal; la recuperación persistida es por palabras, no
+  semántica. `Nucleo.new()` sin conectar sigue siendo solo RAM. No hay todavía
+  perfil (`profile.json`), conocimiento enseñado, olvido por antigüedad ni
+  compactación; el decaimiento solo reduce la relevancia al consultar.
 - **Pesos del router fijos**: no se ajustan con recompensas del usuario.
   Tampoco hay todavía pesos aprendidos de respuestas (bandido/Thompson) en
   Blood; siguen en el boceto Python `prototipo/nerivia_mono.py`.
@@ -124,15 +129,17 @@ línea **no se guardan entre invocaciones** todavía.
   requiere revisión con formación en salud mental y confirmar país/teléfonos
   antes de publicar. No usar este prototipo como acompañante emocional.
 - **Conocimiento enseñado**: no existe todavía `knowledge.jsonl` ni el flujo
-  «no sé → enséñame».
+  «no sé → enséñame»; los hechos se pueden cargar con `nerivia memoria hecho`.
+- **Chat gráfico**: la maqueta HTML sigue sin hablar con el núcleo Blood; el
+  chat persistente es el de terminal (`nerivia chat`).
 
 ## Siguientes pasos
 
 1. Ampliar la semilla con frases reales y balancear clases; calibrar
    `CONF_MIN`/`MARGIN_MIN` con un corpus pequeño y un flujo de confirmación
    que espere respuesta antes de actuar.
-2. Conectar el almacén JSONL (`memoria_disco`) al núcleo y añadir perfil y
-   olvido por antigüedad.
+2. Añadir perfil (`profile.json`), olvido por antigüedad, conocimiento
+   enseñado y búsqueda semántica sobre el JSONL (o índice reconstruible).
 3. Conectar `nucleo.respond` al helper de voz y medir latencia real,
    manteniendo la red de crisis antes que cualquier otro experto.
 

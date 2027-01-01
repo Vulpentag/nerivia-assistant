@@ -1,6 +1,6 @@
 # Progreso y guía para continuar
 
-> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 52 %
+> **Última actualización:** 1 de enero de 2027 · **Estado orientativo:** ≈ 55 %
 >
 > El gráfico `progress.svg` es una instantánea anterior; la tabla de abajo es la fuente vigente.
 
@@ -29,8 +29,8 @@ visual del avance; no es una métrica exacta.
 |---|---:|:---:|---|
 | **Fase 0 · Base, herramientas y docs** | 100 % | ✅ Completado | Mantener documentación al día. |
 | **Prototipo de voz** | 80 % | 🟡 En curso | Negativas reales, «hey neri» y captura de la orden tras el wake. |
-| **Núcleo probabilístico** | 45 % | 🟡 En curso | Prototipo integrado en Blood (features, Naive Bayes, router, ELIZA, memoria RAM); faltan umbrales calibrados e integración con voz. |
-| **Memoria y conocimiento** | 35 % | 🟡 En curso | JSONL + esquema con permisos 600, correcciones y borrado append-only; falta conectar al núcleo, perfil, alias y «no sé → enséñame». |
+| **Núcleo probabilístico** | 50 % | 🟡 En curso | Prototipo con features, Naive Bayes, router, ELIZA, crisis, semilla desde plantillas, confirmación provisional y memoria JSONL en CLI; faltan umbrales calibrados e integración con voz. |
+| **Memoria y conocimiento** | 45 % | 🟡 En curso | JSONL con permisos 600, correcciones y borrado append-only, conectado al núcleo y al chat de CLI; faltan perfil, alias, conocimiento y olvido. |
 | **Voz + acciones seguras** | 30 % | 🟡 En curso | Capturar órdenes, lanzar apps sin shell y puente con OpenCode. |
 | **Producto y publicación** | 25 % | 🟡 En curso | Config TOML, CLI de memoria, servicio systemd, CI y release v0.1. |
 
@@ -44,12 +44,13 @@ visual del avance; no es una métrica exacta.
 - [x] **Prototipo de núcleo probabilístico en Blood:** `src/features.blood`,
       `src/classifier.blood`, `src/router.blood`, `src/reflection.blood`,
       `src/memoria.blood` y `src/nucleo.blood`; CLI `nerivia nucleo "<frase>"`.
-      **85 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
-      reales en [NUCLEO.md](NUCLEO.md): memoria del núcleo en RAM, pesos del router
-      fijos, sin conexión con voz ni ejecución de OpenCode.
+      **89 tests** en Blood en verde (`blood check` y `blood test`). Alcance y límites
+      reales en [NUCLEO.md](NUCLEO.md): memoria de trabajo en RAM y persistente en
+      CLI, pesos del router fijos, sin conexión con voz ni ejecución de OpenCode.
 - [x] **Chat en Blood y maqueta visual:** `src/chat.blood` (sesión, historial,
-      comandos locales) y CLI `nerivia chat ["<frase>"]`; maqueta gráfica sin red en
-      `prototipo/chat/index.html` documentada en [CHAT-UI.md](CHAT-UI.md).
+      comandos locales y conexión JSONL) y CLI `nerivia chat ["<frase>"]`; maqueta
+      gráfica sin red en `prototipo/chat/index.html` documentada en
+      [CHAT-UI.md](CHAT-UI.md).
 - [x] **Semilla NB desde plantillas y confirmación:** `intents.blood` genera
       ejemplos etiquetados desde sus plantillas (hasta 8 por intención) y
       `nucleo.blood` los usa para sembrar Naive Bayes; `needs_confirmation`
@@ -64,7 +65,8 @@ visual del avance; no es una métrica exacta.
       `memoria.jsonl` + `memoria.schema.json` (modo 600), escritura atómica,
       correcciones y borrado por líneas nuevas, validación de `write_mode` y CLI
       `nerivia memoria listar|buscar|hecho|episodio|corregir|borrar|exportar|ruta`.
-      Documentado en [MEMORIA.md](MEMORIA.md). El núcleo aún no la lee.
+      Documentado en [MEMORIA.md](MEMORIA.md). Conectada al núcleo y al chat de
+      CLI: carga registros vigentes y guarda cada turno normal (los de crisis no).
 - [x] **CLI de Blood:** `parse`, `say`, `wake`, `mic`, `run` y `diagnose` en `main.blood`.
 - [x] **Instalador local sin `sudo`:** `scripts/setup-tools.sh` instala Blood, `uv`,
       Python 3.12, dependencias fijadas y modelos en `~/.local/share/nerivia/`.
@@ -128,8 +130,8 @@ plantillas, softmax, router de especialistas, charla ELIZA, memoria episódica e
 y 31 pruebas nuevas. Ver [NUCLEO.md](NUCLEO.md).
 
 **Qué falta:** ampliar la semilla con frases reales y balancear clases, calibrar
-los umbrales con corpus real y un flujo de confirmación pendiente, conectar
-`nucleo.respond` al JSONL y al perfil, y conectar el núcleo al helper de voz.
+los umbrales con corpus real y un flujo de confirmación pendiente, añadir perfil y
+olvido, y conectar el núcleo al helper de voz.
 
 **Criterio de terminado:** una orden dudosa pide confirmación; lo enseñado sobrevive
 a reinicios y se puede borrar; el turno de voz usa el núcleo; todo con pruebas en
@@ -138,12 +140,13 @@ Blood y documentado en [NUCLEO.md](NUCLEO.md).
 ### 3. Conectar memoria y «no sé → enséñame»
 
 **Ya hay:** memoria episódica en RAM con recuperación por coseno × recencia ×
-importancia, y almacén JSONL persistente con permisos 600, correcciones y borrado
-append-only ([MEMORIA.md](MEMORIA.md)).
+importancia, almacén JSONL persistente con permisos 600, correcciones y borrado
+append-only, y conexión al núcleo/chat de CLI: carga hechos y episodios vigentes
+y guarda cada turno normal ([MEMORIA.md](MEMORIA.md)).
 
-**Qué falta:** que el núcleo lea/escriba el JSONL en cada turno, perfil
-(`profile.json`), alias de apps, hechos enseñados, flujo «No lo sé. ¿Me lo
-enseñas?», olvido por antigüedad y registro auditable. Decisiones abiertas en
+**Qué falta:** perfil (`profile.json`), alias de apps, flujo «No lo sé. ¿Me lo
+enseñas?», conocimiento enseñado (`knowledge.jsonl`), olvido por antigüedad,
+búsqueda semántica sobre disco y registro auditable. Decisiones abiertas en
 [DISENO.md](DISENO.md) (§19–§20).
 
 **Criterio de terminado:** enseñar un hecho o alias por texto/voz, recuperarlo en otra

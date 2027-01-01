@@ -1,9 +1,10 @@
 # Memoria local de Nerivia (JSONL)
 
 > **Estado:** prototipo funcional en Blood con pruebas. Persiste, corrige y
-> borra con JSONL append-only y permisos `600`. La recuperación del núcleo
-> (`nucleo.respond`) todavía usa la memoria episódica en RAM; la unión
-> automática entre ambas está pendiente.
+> borra con JSONL append-only y permisos `600`. El núcleo ya se conecta desde
+> la CLI (`nerivia nucleo` y `nerivia chat`): carga los registros vigentes para
+> recordar hechos/episodios y guarda cada turno normal como episodio. Los
+> turnos de crisis no se guardan.
 
 Formato elegido: **JSONL + JSON Schema**. No se usa un JSON monolítico ni un
 formato binario nuevo. Si más adelante hace falta velocidad, SQLite será un
@@ -72,13 +73,31 @@ Campos corregibles: `valor`, `clave`, `texto`, `app`, `intencion`, `fuente`.
 Un registro borrado no se puede corregir; un `id` inexistente o un campo
 desconocido devuelven error sin escribir nada.
 
+## Cómo se conecta al núcleo
+
+- `Nucleo.connect(store)` carga en `notes` los registros vigentes
+  (`Store.effective()`); las correcciones y borrados se aplican en esa carga.
+- La CLI `blood run -- nucleo "<frase>"` y `blood run -- chat ...` conectan el
+  almacén por defecto (o `NERIVIA_MEMORIA`) antes de responder.
+- Cada turno normal se guarda como `episodio` con `timestamp` ISO local,
+  `intencion`, `app`, `experto` como confianza y `experto` en `tags`.
+- Al preguntar por algo, primero se busca en la memoria de trabajo RAM
+  (coseno × recencia × importancia); si no hay coincidencia, se busca en los
+  registros persistidos por palabras útiles (sin stopwords).
+- `blood run -- nucleo` muestra `guardado: ep_00N` cuando anexa el episodio.
+- Los turnos atendidos por la red de crisis no se persisten.
+
 ## Límites actuales
 
-- El núcleo (`blood run -- nucleo`) sigue registrando episodios solo en RAM.
-- No hay todavía migración automática de la RAM al JSONL ni carga del JSONL
-  al arrancar el núcleo.
 - No existe aún perfil (`profile.json`) ni conocimiento enseñado
-  (`knowledge.jsonl`).
+  (`knowledge.jsonl`) con el flujo «no sé → enséñame».
+- No hay olvido por límite de episodios o antigüedad ni compactación del
+  JSONL; el borrado es lógico (tombstone) y el historial permanece.
+- La recuperación desde disco es por subcadena/palabras, no semántica como en
+  RAM; no hay todavía índice SQLite ni carga incremental en sesiones largas
+  (los recuerdos se cargan al conectar).
+- Las preguntas de memoria también se guardan como episodios; pueden aparecer
+  en búsquedas posteriores si contienen la palabra buscada.
 - La validación en código cubre campos mínimos y reglas de escritura; la
   validación completa contra el JSON Schema con una herramienta externa aún
   no forma parte de `blood test`.
@@ -90,5 +109,7 @@ desconocido devuelven error sin escribir nada.
 
 `src/memoria_disco_tests.blood` cubre archivo real, permisos `600`, append sin
 sobrescritura, corrección de campo, borrado lógico, rechazo de `write_mode`
-inválido y búsqueda normalizada. `blood test` ejecuta estas pruebas junto al
-resto del proyecto.
+inválido y búsqueda normalizada. `src/nucleo.blood` y `src/chat.blood` añaden
+pruebas de conexión: recuperar un hecho persistido, guardar episodios con ids
+correlativos, no guardar crisis y recordar un episodio tras reiniciar la
+sesión. `blood test` ejecuta todo junto (**89 pruebas**).

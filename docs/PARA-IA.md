@@ -7,11 +7,13 @@
 
 ## Estado
 Repo local `~/nerivia` con git. En `main`: intenciones, NLG, wake y voz en Blood
-(85 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
+(89 tests), prototipo de núcleo probabilístico en Blood (`src/features.blood`,
 `classifier.blood`, `router.blood`, `reflection.blood`, `memoria.blood`,
 `crisis.blood`,
 `nucleo.blood`; ver `docs/NUCLEO.md`), memoria JSONL persistente
-(`src/memoria_disco.blood`; ver `docs/MEMORIA.md`), CLI con `parse`, `nucleo`,
+(`src/memoria_disco.blood`; ver `docs/MEMORIA.md`) conectada al núcleo y al chat
+de CLI (carga recuerdos y guarda episodios salvo crisis), red de crisis portada
+(`src/crisis.blood`), CLI con `parse`, `nucleo`,
 `memoria`, `say`, `wake`, `config`, `mic`, `run` y `diagnose`, prototipo Python
 `prototipo/nerivia_mono.py`, grabador `tools/record_voice.py`, helper
 `tools/nerivia_voice.py` con sus pruebas y documentación.

@@ -38,6 +38,20 @@ pub fn Session.new() -> Session {
     }
 }
 
+/// Conecta la sesion al almacen JSONL: carga recuerdos y guarda cada turno.
+pub fn Session.connect(mut s: Session, store: nerivia.memoria_disco.Store) needs { std.sys.Fs } {
+    s.nucleo.connect(store)
+}
+
+fn now_iso() -> str needs { std.sys.Process } {
+    let cmd = std.sys.command("date")
+    std.sys.arg(mut cmd, "+%Y-%m-%dT%H:%M:%S%:z")
+    match try { std.sys.Process.run_status(cmd)? } {
+        .Ok(out) => out.stdout.trim(),
+        .Err(_) => "1970-01-01T00:00:00+00:00",
+    }
+}
+
 fn record(mut s: Session, role: str, text: str, expert: str) {
     s.history.push(Message {
         role: role.clone(),
@@ -47,7 +61,7 @@ fn record(mut s: Session, role: str, text: str, expert: str) {
 }
 
 /// Procesa una entrada del usuario y devuelve la respuesta a mostrar.
-pub fn Session.send(mut s: Session, text: str) -> Reply {
+pub fn Session.send(mut s: Session, text: str) -> Reply needs { std.sys.Fs, std.sys.Process } {
     let clean = text.trim()
     if clean.len() == 0 {
         return Reply {
@@ -86,18 +100,23 @@ pub fn Session.send(mut s: Session, text: str) -> Reply {
     }
     let turno = s.nucleo.respond(clean, s.next_ts)
     s.next_ts += 60
+    let response = turno.response.clone()
+    let expert = turno.expert.clone()
+    let intent = turno.intent.clone()
+    let stamp = if s.nucleo.store.is_some() { now_iso() } else { "1970-01-01T00:00:00+00:00" }
+    let _saved = s.nucleo.save_turn(turno, stamp)
     record(mut s, "tu", clean, "")
-    record(mut s, "nerivia", turno.response, turno.expert)
+    record(mut s, "nerivia", response, expert)
     Reply {
-        text: turno.response,
-        expert: turno.expert,
-        intent: turno.intent,
+        text: response,
+        expert,
+        intent,
         is_command: false,
     }
 }
 
 /// Procesa un guion de lineas (para stdin por lotes o pruebas).
-pub fn Session.send_lines(mut s: Session, script: str) -> Vec<Reply> {
+pub fn Session.send_lines(mut s: Session, script: str) -> Vec<Reply> needs { std.sys.Fs, std.sys.Process } {
     let out = Vec.new<Reply>()
     for line in script.lines() {
         let clean = line.trim()
@@ -114,6 +133,7 @@ pub fn Session.send_lines(mut s: Session, script: str) -> Vec<Reply> {
 }
 
 test "la sesion responde ordenes y guarda historial" {
+    provide { std.sys.Host } {
     let s = Session.new()
     let r = s.send("Abre Firefox, por favor")
     assert r.text == "Vale, abriendo firefox."
@@ -122,17 +142,21 @@ test "la sesion responde ordenes y guarda historial" {
     assert s.history.len() == 2
     assert (s.history.get_cloned(0) ?? Message { role: "", text: "", expert: "" }).role == "tu"
     assert (s.history.get_cloned(1) ?? Message { role: "", text: "", expert: "" }).role == "nerivia"
+    }
 }
 
 test "la sesion recuerda un turno anterior en memoria de trabajo" {
+    provide { std.sys.Host } {
     let s = Session.new()
     let _ = s.send("Abre Firefox, por favor")
     let r = s.send("recuerdas lo de firefox")
     assert r.expert == "memoria"
     assert r.text.contains("Firefox")
+    }
 }
 
 test "comandos locales no crean turnos" {
+    provide { std.sys.Host } {
     let s = Session.new()
     let ayuda = s.send("/ayuda")
     assert ayuda.is_command
@@ -144,12 +168,37 @@ test "comandos locales no crean turnos" {
     assert historial.text == "Todavia no hay mensajes."
     let memoria = s.send("/memoria")
     assert memoria.text == "Turnos en esta sesion: 0."
+    }
 }
 
 test "salir cierra la sesion y detiene el guion" {
+    provide { std.sys.Host } {
     let s = Session.new()
     let replies = s.send_lines("hola mundo\n/salir\nAbre Firefox")
     assert replies.len() == 2
     assert s.closed
     assert (replies.get_cloned(1) ?? Reply { text: "", expert: "", intent: "", is_command: false }).text == GOODBYE
+    }
+}
+test "la sesion conectada guarda y recupera entre reinicios" {
+    provide { std.sys.Host } {
+        let tmp = match try { std.r#test.TempDir.with_prefix("nerivia-chat")? } {
+            .Ok(t) => t,
+            .Err(_) => return,
+        }
+        let store = nerivia.memoria_disco.Store.at("${tmp.path()}/memoria.jsonl")
+        assert store.ensure().is_ok()
+        let s = Session.new()
+        s.connect(store)
+        let r = s.send("Abre Firefox, por favor")
+        assert r.text == "Vale, abriendo firefox."
+        assert store.effective().len() == 1
+        // Nueva sesion (como reiniciar el programa): debe recordar el episodio.
+        let s2 = Session.new()
+        s2.connect(store)
+        let r2 = s2.send("recuerdas lo de firefox")
+        assert r2.expert == "memoria"
+        assert r2.text.contains("Firefox")
+        tmp.close()?
+    }
 }
