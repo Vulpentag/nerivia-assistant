@@ -14,14 +14,12 @@
 > conversación desde cero. No contiene instrucciones ocultas ni pide ignorar
 > reglas. Distingue de forma explícita lo **hecho y medido** de lo
 > **propuesto**. Si algo aquí contradice al código o a una medición nueva,
-> manda el código/medición y hay que actualizar este documento. Los estilos de
-> documentación, tablas de estado y diagramas están inspirados en el documento
-> del proyecto Redmi 9A del usuario, que es un proyecto independiente (§Apéndice C).
+> manda el código/medición y hay que actualizar este documento.
 
 **Documentos relacionados:** [FILOSOFIA.md](FILOSOFIA.md) (principios),
 [MATEMATICAS.md](MATEMATICAS.md) (algoritmos y límites),
 [PARA-IA.md](PARA-IA.md) (guía de entrada), [VOZ-DUENO.md](VOZ-DUENO.md)
-(voz del dueño), [ANALISIS-PC.md](ANALISIS-PC.md), [OSS.md](OSS.md),
+(voz del dueño), [OSS.md](OSS.md),
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) y
 [prototipo/nerivia_mono.py](../prototipo/nerivia_mono.py) (boceto Python de ELIZA,
 crisis y Thompson; no es el núcleo Blood).
@@ -122,7 +120,6 @@ recordar y adaptar, no para alucinar.
 - No finge ser humana.
 - No depende de `ffmpeg`, `arecord`, `cmake`, `notify-send` ni `sudo` para
   funcionar.
-- No incluye el proyecto Redmi 9A (es independiente).
 - No usa la cámara por defecto ni graba imágenes o vídeo: el modo gestual es
   un experimento opcional y apagado por defecto (§6.5).
 
@@ -163,7 +160,7 @@ recordar y adaptar, no para alucinar.
 | Runtime Python | Python 3.12.16 en `~/.local/share/nerivia/venv` con `vosk`, `faster-whisper`, `piper-tts` | Hecho |
 | Modelos | Vosk es pequeño, Whisper `tiny`/`base`/`small`, voces Piper `es_ES-davefx-medium` y `es_ES-sharvard-medium` en `~/.local/share/nerivia/models/` | Hecho |
 | Instalación | `scripts/setup-tools.sh` sin `sudo`; probado en modo idempotente | Hecho |
-| Documentación | `README.md`, `docs/ANALISIS-PC.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
+| Documentación | `README.md`, `docs/OSS.md`, `THIRD_PARTY_NOTICES.md`, este documento, `docs/FILOSOFIA.md`, `docs/MATEMATICAS.md`, `docs/PARA-IA.md`, `docs/VOZ-DUENO.md` | Hecho |
 | Prototipo Python | `prototipo/nerivia_mono.py` (ELIZA, crisis y Thompson) y `prototipo/test_nerivia.py`; no es el núcleo Blood | Hecho; pruebas OK |
 | Grabación de voz | `tools/record_voice.py`: 20 llamadas + 20 frases parecidas, en silencio y con música; WAV 16 kHz mono fuera del repo | Hecho; prueba corta OK |
 | Git | Repo local inicializado; `main` con docs y prototipo; ramas de experimentos | Hecho |
@@ -1644,7 +1641,6 @@ para aprender (D16). Quedan:
 
 ## Apéndice B. Referencias
 
-- Análisis del equipo y mediciones: [`docs/ANALISIS-PC.md`](ANALISIS-PC.md)
 - Proyectos OSS evaluados: [`docs/OSS.md`](OSS.md)
 - Atribuciones y licencias: [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
 - Instalación: [`scripts/setup-tools.sh`](../scripts/setup-tools.sh)
@@ -1662,12 +1658,6 @@ para aprender (D16). Quedan:
 
 ## Apéndice C. Fuera de alcance
 
-- **Proyecto Redmi 9A como servidor Linux headless** (`~/Descargas`): es un
-  proyecto personal independiente, no forma parte de Nerivia ni de su roadmap. Se
-  tomó de él únicamente el formato de documentación (nota de transparencia,
-  tablas de estado, diagramas, riesgos y referencias). Cualquier idea de usar
-  el teléfono como satélite de voz queda fuera de este documento y requeriría
-  una decisión aparte.
 - **Nombre anterior «Eris»**: se descartó por sonar como «eres» y por coincidir
   con proyectos existentes; no se reutilizó código de ellos.
 - **Publicación en GitHub**: ya publicada como `Vulpentag/nerivia-assistant`

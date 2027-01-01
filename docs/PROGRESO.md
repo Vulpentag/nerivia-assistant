@@ -161,10 +161,6 @@ sesión y poder borrarlo con confirmación.
   reales (en esa rama está `docs/EXPERIMENTO-GESTOS.md`).
 - **Soporte de modelo** (backend de probabilidades/lenguaje enchufable): otra versión;
   formato sin decidir, no se implementa aquí.
-- **Redmi 9A como micrófono** con `scrcpy --audio-source=mic` y sink/monitor virtual de
-  PipeWire: idea sin probar.
-- **Micrófono interno del Acer Aspire A315-42:** investigar quirk `alc255-acer` o fallo
-  físico; el micrófono de audífonos con cable es la entrada preferida actual.
 
 ## 🧭 Cómo continuar (para una persona tercera)
 
@@ -179,7 +175,7 @@ blood check && blood lint && blood test
 ```
 
 Para el micrófono se usa PipeWire (`pw-record`, `pw-play`). Detalles y solución de
-problemas en [PROTOTIPO-VOZ.md](PROTOTIPO-VOZ.md) y [ANALISIS-PC.md](ANALISIS-PC.md).
+problemas en [PROTOTIPO-VOZ.md](PROTOTIPO-VOZ.md).
 
 ### 2. Leer en este orden
 

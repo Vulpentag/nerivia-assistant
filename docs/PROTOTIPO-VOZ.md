@@ -44,10 +44,8 @@ blood run -- diagnose                 # 6 s: niveles por bloque, Vosk y Whisper
 
 ### Micrófono y audífonos
 
-En este Acer Aspire A315-42 el **micrófono interno no capta sonido** (se
-midió plano en −34,4 dBFS durante 15 s de aplausos). El micrófono de los
-audífonos con cable sí funciona; para seleccionarlo y dejar margen sin
-saturación:
+Si el micrófono interno no capta bien, conviene usar unos audífonos con
+cable y seleccionar su entrada. Para dejar margen sin saturación:
 
 ```sh
 pactl set-source-port alsa_input.pci-0000_05_00.6.analog-stereo \
@@ -140,7 +138,7 @@ reinicia el reconocedor para no oírse a sí mismo.
   se grabaron 15 s mientras el usuario aplaudía repetidamente; tras el clic
   inicial el nivel quedó plano en −34,4 dBFS (picos de ruido −20 dB), sin
   ningún aplauso. La ruta PipeWire estaba sin mute, volumen 1.00 y boost
-  interno al máximo. El equipo es un Acer Aspire A315-42 con Realtek ALC255.
+  interno al máximo.
 - **Micrófono de audífonos (funciona):** al cambiar a
   `analog-input-headset-mic` se captó voz real (RMS ≈ −12 dBFS con volumen
   1.00; se dejó el volumen de fuente en 0,45 para evitar saturación). Al abrir
@@ -195,10 +193,8 @@ reinicia el reconocedor para no oírse a sí mismo.
   probar `--verify-model base` o ajustar la normalización si se quiere cubrir
   esa variante.
 - Mejorar la selección de fuente: al reconectar los audífonos PipeWire puede
-  volver al micrófono interno roto; Nerivia podría avisar o elegir
+  volver al micrófono interno; Nerivia podría avisar o elegir
   automáticamente la entrada que tenga señal.
-- Investigar el micrófono interno del Acer (posible quirk `alc255-acer` del
-  kernel o fallo físico) y confirmar si el altavoz interno funciona.
 - Capturar una orden después del wake (en este prototipo solo responde).
 - Integrar voz del dueño y la memoria cuando se cierren las decisiones del
   diseño.

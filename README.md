@@ -103,9 +103,9 @@ la respuesta. Al terminar, limpia el búfer para no despertarse con su
 propia voz.
 
 > [!TIP]
-> En el portátil de desarrollo (Acer Aspire A315-42) el micrófono interno
-> no capta sonido; se usa el de unos audífonos con cable. Selección,
-> mediciones y límites en [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md).
+> Si el micrófono interno no capta bien, usa el de unos audífonos con
+> cable y revisa la fuente activa en PipeWire. Detalles en
+> [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md).
 
 ## Cómo funciona
 
@@ -129,10 +129,6 @@ flowchart LR
   voz → texto y texto → voz (Piper es GPL-3.0 y no se enlaza su código).
 - **Sin LLM en el camino crítico:** plantillas y gramática ponderada;
   lo probabilístico —cuando se integre— desambigua, recuerda y adapta.
-
-<p align="center">
-  <img src="assets/svg/equipo.svg" alt="Equipo de desarrollo" width="100%">
-</p>
 
 <p align="center">
   <a href="https://blood-lang.org">
@@ -231,7 +227,7 @@ blood run -- opencode "explica este error de compilación"
 ├── scripts/setup-tools.sh   instalación sin sudo de herramientas y modelos
 ├── assets/
 │   ├── blood.svg            logo de Blood
-│   └── svg/                 16 gráficos del proyecto (banner, progreso, filosofía…)
+│   └── svg/                 15 gráficos del proyecto (banner, progreso, filosofía…)
 ├── docs/                    PROGRESO · FILOSOFIA · DISENO · MATEMATICAS · voz…
 ├── LICENSE                  MIT
 └── THIRD_PARTY_NOTICES.md   atribuciones y licencias
@@ -247,7 +243,6 @@ blood run -- opencode "explica este error de compilación"
 | [docs/MATEMATICAS.md](docs/MATEMATICAS.md) | Bayes, Thompson, coseno y entropía, con límites. |
 | [docs/PROTOTIPO-VOZ.md](docs/PROTOTIPO-VOZ.md) | Comandos de voz, protocolo, mediciones y límites. |
 | [docs/VOZ-DUENO.md](docs/VOZ-DUENO.md) | Filtro por voz del dueño: propuesta (filtro, no llave). |
-| [docs/ANALISIS-PC.md](docs/ANALISIS-PC.md) | Análisis del equipo de desarrollo. |
 | [docs/OSS.md](docs/OSS.md) | Proyectos open source evaluados y qué adaptar. |
 | [docs/PARA-IA.md](docs/PARA-IA.md) | Guía breve para que otra IA continúe el proyecto. |
 

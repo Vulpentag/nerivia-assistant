@@ -14,15 +14,14 @@ En la rama `prototipo/gestos`: experimento opcional de dos aplausos + cámara
 (sin fusionar).
 
 El prototipo de voz escucha con Vosk/Whisper y responde con Piper. Probado en
-vivo con voz real usando el **micrófono de audífonos con cable** (el micrófono
-interno del Acer Aspire A315-42 no capta sonido): con el nombre anterior se
-reconoció «oye nara» y «hola nara» el 31-12-2026; con el nombre actual,
-«Oye Neri» se reconoció en tres de tres llamadas el 1-1-2027 y el usuario oyó
-la respuesta. El helper descarta la saturación inicial del micrófono (2–4 s),
-suprime la entrada tras hablar para no despertarse con su propia voz y la
-gramática Vosk no incluye «nada» como competidor. Faltan negativas reales con
-ruido/música y revisar «hey neri». El soporte de modelo queda para otra versión
-(formato sin decidir). Lo demás es propuesto.
+vivo con voz real usando un micrófono de audífonos con cable: con el nombre
+anterior se reconoció «oye nara» y «hola nara» el 31-12-2026; con el nombre
+actual, «Oye Neri» se reconoció en tres de tres llamadas el 1-1-2027 y el
+usuario oyó la respuesta. El helper descarta la saturación inicial del
+micrófono (2–4 s), suprime la entrada tras hablar para no despertarse con su
+propia voz y la gramática Vosk no incluye «nada» como competidor. Faltan
+negativas reales con ruido/música y revisar «hey neri». El soporte de modelo
+queda para otra versión (formato sin decidir). Lo demás es propuesto.
 
 ## Sistema
 ```mermaid
